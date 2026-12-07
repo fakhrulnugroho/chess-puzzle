@@ -15,6 +15,9 @@
 	--accent: #d97706;
 	--accent-fg: #ffffff;
 	--accent-soft: #fef3c7;
+	/* Aksi yang menghapus data dan tidak bisa dibatalkan. */
+	--danger: #dc2626;
+	--danger-fg: #ffffff;
 	--board-light: #f0d9b5;
 	--board-dark: #b58863;
 	/* Penilaian langkah oleh engine, warna mengikuti Chess.com; sama di mode terang dan gelap. */
@@ -38,6 +41,8 @@
 		--accent: #f59e0b;
 		--accent-fg: #18181b;
 		--accent-soft: rgb(245 158 11 / 0.15);
+		--danger: #f87171;
+		--danger-fg: #18181b;
 		--board-light: #d8c3a0;
 		--board-dark: #9a7352;
 	}
@@ -52,6 +57,8 @@
 	--color-accent: var(--accent);
 	--color-accent-fg: var(--accent-fg);
 	--color-accent-soft: var(--accent-soft);
+	--color-danger: var(--danger);
+	--color-danger-fg: var(--danger-fg);
 	--color-board-light: var(--board-light);
 	--color-board-dark: var(--board-dark);
 	--color-judgment-blunder: var(--judgment-blunder);

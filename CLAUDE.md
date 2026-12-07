@@ -129,7 +129,14 @@ ada `load` yang mengambil data.
 - **Catur**: `chess.js` untuk aturan, `chessground` untuk papan; `src/lib/chess/rules.ts` adaptor
   di antara keduanya, dan `ChessBoard.svelte` hanya menampilkan posisi lalu memanggil `onmove`.
 - **localStorage** memakai kunci berprefiks `chess-coach:` yang didefinisikan sebagai konstanta
-  `*_KEY` di modul pemiliknya; cek kunci yang ada sebelum menambah yang baru.
+  `*_KEY` di modul pemiliknya; cek kunci yang ada sebelum menambah yang baru. Prefiks itu wajib:
+  reset data hanya menghapus kunci berprefiks `chess-coach:`.
+- **Reset data** (`src/lib/storage/reset.ts`, dipanggil dari `/pengaturan`): mengosongkan semua
+  store IndexedDB dalam satu transaksi (database tidak dihapus karena koneksi bersama masih
+  terbuka), menghapus cache `chess-coach-bands`, dan menghapus kunci localStorage berprefiks
+  `chess-coach:`. Precache service worker tidak disentuh. Sesudahnya halaman dimuat ulang penuh,
+  karena beberapa modul menyimpan salinan data di memori. Penyimpanan baru di luar ketiga tempat
+  itu harus ditambahkan ke reset.
 - Test hanya mencakup modul `.ts` (fungsi murni, klien API, penyimpanan lokal, auth); komponen dan
   halaman tidak dites.
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { asset, resolve } from '$app/paths';
-	import { Download } from '@lucide/svelte';
+	import { Download, Settings } from '@lucide/svelte';
 	import { install } from '#lib/install.svelte.ts';
 	import { getShellChrome } from '#lib/shell.svelte.ts';
 	import BottomNav from './BottomNav.svelte';
@@ -34,6 +34,14 @@
 
 				<div class="flex items-center">
 					<SoundToggle />
+					<a
+						href={resolve('/pengaturan')}
+						aria-label="Pengaturan"
+						title="Pengaturan"
+						class="flex size-11 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface-raised hover:text-fg"
+					>
+						<Settings class="size-5" aria-hidden="true" />
+					</a>
 					{#if install.available}
 						<button
 							type="button"
