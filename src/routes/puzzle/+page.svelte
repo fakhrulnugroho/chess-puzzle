@@ -12,6 +12,7 @@
 	} from '@lucide/svelte';
 	import { puzzleApi } from '#lib/api/client.ts';
 	import ActiveRunCard from '#lib/components/ActiveRunCard.svelte';
+	import LevelIcon from '#lib/components/LevelIcon.svelte';
 	import {
 		errorMessage,
 		groupSessionCatalog,
@@ -20,7 +21,7 @@
 		type SessionGroupNode
 	} from '#lib/api/puzzle.ts';
 	import type { CatalogBand } from '#lib/puzzle/band-dataset.ts';
-	import { bandLabel, bandName, formatBytes, readBand } from '#lib/puzzle/band.ts';
+	import { bandName, formatBytes, readBand } from '#lib/puzzle/band.ts';
 	import {
 		collectionProgress,
 		filterSessionCatalog,
@@ -181,17 +182,20 @@
 	{:else if !bands}
 		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
 			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-			<span>Memuat daftar band…</span>
+			<span>Memuat daftar level…</span>
 		</p>
 	{/if}
 
 	{#if bands && bands.length > 0}
 		<a
-			href={resolve('/puzzle/band')}
+			href={resolve('/puzzle/level')}
 			class="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3 transition-colors hover:bg-border/40 active:bg-border/60"
 		>
+			{#if bandEntry}
+				<LevelIcon band={bandEntry.band} class="size-6 shrink-0 text-fg-muted" />
+			{/if}
 			<span class="min-w-0 flex-1">
-				<span class="block text-xs font-medium text-fg-muted">Band rating</span>
+				<span class="block text-xs font-medium text-fg-muted">Level</span>
 				{#if bandEntry}
 					<span class="block font-semibold">{bandName(bandEntry)}</span>
 					{#if bandStored}
@@ -203,7 +207,7 @@
 						<span class="block text-xs text-fg-muted">Belum tersimpan di perangkat</span>
 					{/if}
 				{:else}
-					<span class="block font-semibold">Pilih band rating</span>
+					<span class="block font-semibold">Pilih level</span>
 					<span class="block text-xs text-fg-muted">
 						Sesi latihan dikelompokkan menurut rating puzzle.
 					</span>
@@ -219,20 +223,20 @@
 	{#if error || !bands}
 		<!-- Galat dan pemuatan katalog sudah ditampilkan di atas. -->
 	{:else if band === null}
-		<p class="text-fg-muted">Pilih band rating yang sesuai kemampuanmu untuk melihat koleksinya.</p>
+		<p class="text-fg-muted">Pilih level yang sesuai kemampuanmu untuk melihat koleksinya.</p>
 	{:else if !groups || !shown}
 		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
 			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
 			<span>
 				{#if bandStored === false && bandEntry}
-					Mengunduh band {bandLabel(bandEntry)} ({formatBytes(bandEntry.bytes)})…
+					Mengunduh level {bandName(bandEntry)} ({formatBytes(bandEntry.bytes)})…
 				{:else}
 					Memuat daftar sesi…
 				{/if}
 			</span>
 		</p>
 	{:else if groups.length === 0}
-		<p class="text-fg-muted">Belum ada sesi latihan di band ini.</p>
+		<p class="text-fg-muted">Belum ada sesi latihan di level ini.</p>
 	{:else}
 		<!-- Tombol hapus bawaan WebKit disembunyikan: warnanya tidak ikut token dan targetnya terlalu kecil. -->
 		<div class="relative">

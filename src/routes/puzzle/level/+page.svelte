@@ -5,9 +5,11 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { puzzleApi } from '#lib/api/client.ts';
 	import { errorMessage } from '#lib/api/puzzle.ts';
+	import LevelIcon from '#lib/components/LevelIcon.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import {
 		bandLabel,
+		bandName,
 		bandSummaries,
 		bandTier,
 		formatBytes,
@@ -56,7 +58,7 @@
 	/** Pesan galat aksi; gagal mengunduh hampir selalu karena tidak ada koneksi. */
 	function actionMessage(err: unknown): string {
 		if (err instanceof TypeError) {
-			return 'Band ini tidak bisa diunduh. Sambungkan internet lalu coba lagi.';
+			return 'Level ini tidak bisa diunduh. Sambungkan internet lalu coba lagi.';
 		}
 		return errorMessage(err);
 	}
@@ -110,16 +112,16 @@
 </script>
 
 <svelte:head>
-	<title>Band rating · Chess Puzzle</title>
+	<title>Level · Chess Puzzle</title>
 </svelte:head>
 
 {#snippet topBar()}
-	<TopBar title="Band rating" back="/puzzle" backLabel="Kembali ke daftar koleksi" />
+	<TopBar title="Level" back="/puzzle" backLabel="Kembali ke daftar koleksi" />
 {/snippet}
 
 <section class="flex flex-col gap-6">
 	<p class="text-fg-muted">
-		Pilih band yang sesuai kemampuanmu. Band yang sudah diunduh tersimpan di perangkat dan bisa
+		Pilih level yang sesuai kemampuanmu. Level yang sudah diunduh tersimpan di perangkat dan bisa
 		dimainkan tanpa internet.
 	</p>
 
@@ -141,7 +143,7 @@
 	{:else if !bands}
 		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
 			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-			<span>Memuat daftar band…</span>
+			<span>Memuat daftar level…</span>
 		</p>
 	{:else}
 		<ul class="flex flex-col gap-2">
@@ -160,27 +162,30 @@
 							onclick={() => choose(band.band)}
 							disabled={action !== undefined}
 							aria-current={isSelected ? 'true' : undefined}
-							class="flex min-h-16 min-w-0 flex-1 flex-col items-start justify-center rounded-xl px-4 py-2.5 text-start transition-colors hover:bg-border/40 active:bg-border/60 disabled:opacity-60"
+							class="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl px-4 py-2.5 text-start transition-colors hover:bg-border/40 active:bg-border/60 disabled:opacity-60"
 						>
-							<span class="flex flex-wrap items-baseline gap-x-2">
-								<span class="font-semibold">{bandTier(band.band)}</span>
-								<span class="text-sm text-fg-muted">{bandLabel(band)}</span>
-							</span>
-							<span class="text-xs text-fg-muted">{bandMeta(band)}</span>
-							<span class="mt-1 flex flex-wrap gap-1.5 text-xs font-medium">
-								{#if isSelected}
-									<span class="rounded-full bg-accent-soft px-2 py-0.5 text-fg">Dipilih</span>
-								{/if}
-								{#if action === 'download'}
-									<span class="text-fg-muted" aria-live="polite">Mengunduh…</span>
-								{:else if action === 'remove'}
-									<span class="text-fg-muted" aria-live="polite">Menghapus…</span>
-								{:else if isStored}
-									<span class="flex items-center gap-1 text-fg-muted">
-										<Check class="size-3" aria-hidden="true" />
-										Tersimpan untuk offline
-									</span>
-								{/if}
+							<LevelIcon band={band.band} class="size-6 shrink-0 text-fg-muted" />
+							<span class="flex min-w-0 flex-col items-start">
+								<span class="flex flex-wrap items-baseline gap-x-2">
+									<span class="font-semibold">{bandTier(band.band)}</span>
+									<span class="text-sm text-fg-muted">{bandLabel(band)}</span>
+								</span>
+								<span class="text-xs text-fg-muted">{bandMeta(band)}</span>
+								<span class="mt-1 flex flex-wrap gap-1.5 text-xs font-medium">
+									{#if isSelected}
+										<span class="rounded-full bg-accent-soft px-2 py-0.5 text-fg">Dipilih</span>
+									{/if}
+									{#if action === 'download'}
+										<span class="text-fg-muted" aria-live="polite">Mengunduh…</span>
+									{:else if action === 'remove'}
+										<span class="text-fg-muted" aria-live="polite">Menghapus…</span>
+									{:else if isStored}
+										<span class="flex items-center gap-1 text-fg-muted">
+											<Check class="size-3" aria-hidden="true" />
+											Tersimpan untuk offline
+										</span>
+									{/if}
+								</span>
 							</span>
 						</button>
 						{#if action}
@@ -191,7 +196,7 @@
 							<button
 								type="button"
 								onclick={() => download(band.band)}
-								aria-label="Unduh band {bandLabel(band)} ({formatBytes(band.bytes)})"
+								aria-label="Unduh level {bandName(band)} ({formatBytes(band.bytes)})"
 								class="flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-border/40 hover:text-fg"
 							>
 								<Download class="size-5" aria-hidden="true" />
@@ -200,7 +205,7 @@
 							<button
 								type="button"
 								onclick={() => remove(band.band)}
-								aria-label="Hapus band {bandLabel(band)} dari perangkat"
+								aria-label="Hapus level {bandName(band)} dari perangkat"
 								class="flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-border/40 hover:text-fg"
 							>
 								<Trash2 class="size-5" aria-hidden="true" />
@@ -218,9 +223,9 @@
 
 		<p class="text-sm text-fg-muted">
 			{#if stored.size === 0}
-				Belum ada band yang tersimpan di perangkat.
+				Belum ada level yang tersimpan di perangkat.
 			{:else}
-				Tersimpan di perangkat: {formatCount(stored.size)} band · {formatBytes(storedBytes)}.
+				Tersimpan di perangkat: {formatCount(stored.size)} level · {formatBytes(storedBytes)}.
 			{/if}
 		</p>
 	{/if}

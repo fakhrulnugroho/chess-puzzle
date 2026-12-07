@@ -1,6 +1,7 @@
 // Band rating yang dipilih pengguna untuk latihan sesi, beserta label dan ringkasan band untuk
-// ditampilkan. Pilihan disimpan di localStorage perangkat; halaman Puzzle dan detail koleksi
-// menampilkan sesi band ini.
+// ditampilkan. Di UI band disebut "level" dan dinamai menurut bidak tingkatnya (mis. `Gajah 1200`).
+// Pilihan disimpan di localStorage perangkat; halaman Puzzle dan detail koleksi menampilkan sesi
+// band ini.
 
 import type { BandCatalogFile, CatalogBand } from './band-dataset.ts';
 
@@ -38,24 +39,44 @@ export function bandLabel(band: Pick<CatalogBand, 'rating_min' | 'rating_max'>):
 	return `${band.rating_min}–${band.rating_max}`;
 }
 
-/** Nama tingkat per batas bawah rating, urut naik; tiap tingkat berlaku sampai tingkat berikutnya. */
-const TIERS: readonly { from: number; name: string }[] = [
-	{ from: 0, name: 'Pemula' },
-	{ from: 800, name: 'Dasar' },
-	{ from: 1200, name: 'Menengah' },
-	{ from: 1600, name: 'Mahir' },
-	{ from: 2000, name: 'Lanjut' },
-	{ from: 2400, name: 'Master' }
+/** Bidak yang mewakili tingkat band; nama dan ikonnya dipakai sebagai nama level di UI. */
+export type BandPiece = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
+
+/**
+ * Tingkat per batas bawah rating, urut naik menurut kekuatan bidak; tiap tingkat berlaku sampai
+ * tingkat berikutnya.
+ */
+const TIERS: readonly { from: number; piece: BandPiece; name: string }[] = [
+	{ from: 0, piece: 'pawn', name: 'Pion' },
+	{ from: 800, piece: 'knight', name: 'Kuda' },
+	{ from: 1200, piece: 'bishop', name: 'Gajah' },
+	{ from: 1600, piece: 'rook', name: 'Benteng' },
+	{ from: 2000, piece: 'queen', name: 'Menteri' },
+	{ from: 2400, piece: 'king', name: 'Raja' }
 ];
 
-/** Nama tingkat band dari batas bawah ratingnya, mis. `Menengah` untuk 1200. */
-export function bandTier(band: number): string {
-	let name = TIERS[0].name;
-	for (const tier of TIERS) if (band >= tier.from) name = tier.name;
-	return name;
+function tierOf(band: number) {
+	let found = TIERS[0];
+	for (const tier of TIERS) if (band >= tier.from) found = tier;
+	return found;
 }
 
-/** Nama lengkap band, mis. `Menengah · 1200–1399`. */
+/** Nama tingkat band dari batas bawah ratingnya, mis. `Gajah` untuk 1200. */
+export function bandTier(band: number): string {
+	return tierOf(band).name;
+}
+
+/** Bidak tingkat band, untuk ikon level; mis. `bishop` untuk 1200. */
+export function bandPiece(band: number): BandPiece {
+	return tierOf(band).piece;
+}
+
+/** Nama pendek band dari batas bawahnya saja, mis. `Gajah 1200`; untuk eyebrow sesi. */
+export function bandShortName(band: number): string {
+	return `${bandTier(band)} ${band}`;
+}
+
+/** Nama lengkap band, mis. `Gajah · 1200–1399`. */
 export function bandName(band: Pick<CatalogBand, 'band' | 'rating_min' | 'rating_max'>): string {
 	return `${bandTier(band.band)} · ${bandLabel(band)}`;
 }

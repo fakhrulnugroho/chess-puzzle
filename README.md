@@ -4,10 +4,12 @@ Aplikasi latihan puzzle catur yang berjalan sepenuhnya di browser dan bisa dipak
 Dua mode: sesi latihan per koleksi (pembukaan, middlegame, endgame) dan Puzzle Rush. Hasil
 latihan disimpan di IndexedDB perangkat; tidak ada server dan tidak ada akun.
 
-Sesi latihan dikelompokkan per band rating selebar 200, dari 400–599 sampai 2800–2999. Puzzle
-tiap band ada di berkas sendiri yang diunduh saat band itu dipilih (atau lewat halaman band), lalu
-disimpan di perangkat. Puzzle Rush dan daftar koleksi tersedia offline sejak aplikasi pertama
-dibuka; sesi latihan tersedia offline untuk band yang sudah diunduh.
+Sesi latihan dikelompokkan per band rating selebar 200, dari 400–599 sampai 2800–2999. Di aplikasi
+band disebut level dan dinamai menurut bidak tingkatnya: Pion (400–799), Kuda (800–1199), Gajah
+(1200–1599), Benteng (1600–1999), Menteri (2000–2399), dan Raja (2400 ke atas), mis. `Gajah 1200`.
+Puzzle tiap band ada di berkas sendiri yang diunduh saat band itu dipilih (atau lewat halaman
+Level, `/puzzle/level`), lalu disimpan di perangkat. Puzzle Rush dan daftar koleksi tersedia
+offline sejak aplikasi pertama dibuka; sesi latihan tersedia offline untuk band yang sudah diunduh.
 
 SvelteKit 3 (Svelte 5), Tailwind CSS 4, `chess.js` untuk aturan, `chessground` untuk papan.
 

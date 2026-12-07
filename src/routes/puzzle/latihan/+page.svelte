@@ -31,6 +31,7 @@
 		type PracticeSessionRef,
 		type Puzzle
 	} from '#lib/api/puzzle.ts';
+	import { bandShortName } from '#lib/puzzle/band.ts';
 	import {
 		decideStart,
 		formatAccuracy,
@@ -101,7 +102,7 @@
 		return `${session} · Puzzle ${current.position} dari ${total}`;
 	});
 	/** Koleksi dan band sesi, untuk eyebrow di luar layar bermain. */
-	const titleWithBand = $derived(ref ? `${title} · Band ${ref.band}` : title);
+	const titleWithBand = $derived(ref ? `${title} · ${bandShortName(ref.band)}` : title);
 	/**
 	 * Judul TopBar per fase; saat bermain berisi koleksi dan posisi puzzle. Band hanya disebut di
 	 * luar layar bermain: saat bermain, rating puzzle sudah tampil di bawah papan.
@@ -114,7 +115,7 @@
 			const ended = run.status === 'abandoned' ? 'dihentikan' : 'selesai';
 			return {
 				title: `Latihan sesi ${run.session_number} ${ended}`,
-				eyebrow: `${humanizeSlug(run.collection)} · Band ${run.band}`
+				eyebrow: `${humanizeSlug(run.collection)} · ${bandShortName(run.band)}`
 			};
 		}
 		return { title, eyebrow: caption };
@@ -465,7 +466,7 @@
 		<div class="rounded-xl border border-border bg-surface-raised p-4">
 			<p class="text-sm text-fg-muted">Sedang berjalan</p>
 			<p class="mt-1 font-semibold">
-				{humanizeSlug(active.collection)} · Band {active.band} · Sesi {active.session_number}
+				{humanizeSlug(active.collection)} · {bandShortName(active.band)} · Sesi {active.session_number}
 			</p>
 			<p class="mt-1 text-sm text-fg-muted">
 				{progress.answered} dari {progress.total} puzzle sudah dijawab.

@@ -17,7 +17,7 @@
 		type PracticeSessionInfo
 	} from '#lib/api/puzzle.ts';
 	import TopBar from '#lib/components/TopBar.svelte';
-	import { bandLabel, readBand } from '#lib/puzzle/band.ts';
+	import { bandName, bandShortName, readBand } from '#lib/puzzle/band.ts';
 	import {
 		blockIndexOf,
 		collectionProgress,
@@ -39,7 +39,7 @@
 	type LoadError = { kind: 'collection' | 'band' | 'request'; message: string };
 
 	const COLLECTION_NOT_FOUND = 'Koleksi tidak ditemukan. Pilih koleksi lain dari daftar.';
-	const NO_BAND = 'Pilih band rating dulu untuk melihat sesi koleksi ini.';
+	const NO_BAND = 'Pilih level dulu untuk melihat sesi koleksi ini.';
 
 	/** Band pilihan di halaman Puzzle; sesi yang ditampilkan milik band ini. */
 	const band = readBand();
@@ -66,7 +66,9 @@
 	);
 	const title = $derived(collection?.name ?? (ref ? humanizeSlug(ref.collection) : 'Koleksi'));
 	const eyebrow = $derived(
-		located ? [located.sourceName, ...located.groupNames, `Band ${band}`].join(' · ') : undefined
+		located && band !== null
+			? [located.sourceName, ...located.groupNames, bandShortName(band)].join(' · ')
+			: undefined
 	);
 
 	useShellChrome(() => ({ header: topBar }));
@@ -125,7 +127,7 @@
 		if (entry && catalog.collections.some((item) => item.collection === target.collection)) {
 			return {
 				kind: 'band',
-				message: `Koleksi ini tidak punya sesi di band ${bandLabel(entry)}. Pilih band lain.`
+				message: `Koleksi ini tidak punya sesi di level ${bandName(entry)}. Pilih level lain.`
 			};
 		}
 		return { kind: 'collection', message: COLLECTION_NOT_FOUND };
@@ -198,11 +200,11 @@
 				</a>
 			{:else if loadError.kind === 'band'}
 				<a
-					href={resolve('/puzzle/band')}
+					href={resolve('/puzzle/level')}
 					class="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg transition-opacity active:opacity-80"
 				>
 					<SlidersHorizontal class="size-4" aria-hidden="true" />
-					<span>Pilih band</span>
+					<span>Pilih level</span>
 				</a>
 			{:else}
 				<button

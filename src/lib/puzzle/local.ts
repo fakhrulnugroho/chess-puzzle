@@ -108,7 +108,7 @@ export function createLocalPuzzleApi(options: LocalPuzzleApiOptions) {
 
 	function entryOf(catalog: BandCatalogFile, band: number): CatalogBand {
 		const entry = catalog.bands.find((item) => item.band === band);
-		if (!entry) throw new DataNotFoundError(`Band ${band} tidak ada.`);
+		if (!entry) throw new DataNotFoundError(`Level ${band} tidak ada.`);
 		return entry;
 	}
 

@@ -29,6 +29,7 @@
 		parseSessionRef,
 		type PracticeSessionRef
 	} from '#lib/api/puzzle.ts';
+	import { bandShortName } from '#lib/puzzle/band.ts';
 	import { formatAccuracy, formatDuration } from '#lib/practice/flow.ts';
 	import { DataNotFoundError } from '#lib/puzzle/local.ts';
 	import TopBar from '#lib/components/TopBar.svelte';
@@ -77,7 +78,7 @@
 	const windowSize = 4;
 
 	const title = $derived(
-		ref ? `${humanizeSlug(ref.collection)} · Band ${ref.band}` : 'Riwayat sesi'
+		ref ? `${humanizeSlug(ref.collection)} · ${bandShortName(ref.band)}` : 'Riwayat sesi'
 	);
 
 	useShellChrome(() => ({ header: topBar }));

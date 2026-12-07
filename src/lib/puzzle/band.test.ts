@@ -3,6 +3,8 @@ import {
 	BAND_KEY,
 	bandLabel,
 	bandName,
+	bandPiece,
+	bandShortName,
 	bandSummaries,
 	bandTier,
 	formatBytes,
@@ -65,24 +67,37 @@ describe('band pilihan', () => {
 
 describe('nama dan ringkasan band', () => {
 	it.each([
-		[400, 'Pemula'],
-		[600, 'Pemula'],
-		[800, 'Dasar'],
-		[1199, 'Dasar'],
-		[1200, 'Menengah'],
-		[1600, 'Mahir'],
-		[2000, 'Lanjut'],
-		[2200, 'Lanjut'],
-		[2400, 'Master'],
-		[2800, 'Master']
+		[400, 'Pion'],
+		[600, 'Pion'],
+		[800, 'Kuda'],
+		[1199, 'Kuda'],
+		[1200, 'Gajah'],
+		[1600, 'Benteng'],
+		[2000, 'Menteri'],
+		[2200, 'Menteri'],
+		[2400, 'Raja'],
+		[2800, 'Raja']
 	])('bandTier(%d) = %s', (band, name) => {
 		expect(bandTier(band)).toBe(name);
 	});
 
+	it.each([
+		[400, 'pawn'],
+		[800, 'knight'],
+		[1200, 'bishop'],
+		[1799, 'rook'],
+		[2000, 'queen'],
+		[2800, 'king']
+	])('bandPiece(%d) = %s', (band, piece) => {
+		expect(bandPiece(band)).toBe(piece);
+	});
+
+	it('bandShortName menggabungkan tingkat dan batas bawah', () => {
+		expect(bandShortName(1200)).toBe('Gajah 1200');
+	});
+
 	it('bandName menggabungkan tingkat dan rentang', () => {
-		expect(bandName({ band: 1200, rating_min: 1200, rating_max: 1399 })).toBe(
-			'Menengah · 1200–1399'
-		);
+		expect(bandName({ band: 1200, rating_min: 1200, rating_max: 1399 })).toBe('Gajah · 1200–1399');
 	});
 
 	it('bandSummaries menghitung koleksi per band, termasuk band tanpa koleksi', () => {

@@ -5,6 +5,7 @@
 	import { runSessionRef, type PracticeRun } from '#lib/api/practice.ts';
 	import { formatSessionRef, humanizeSlug } from '#lib/api/puzzle.ts';
 	import { runProgress } from '#lib/practice/flow.ts';
+	import { bandShortName } from '#lib/puzzle/band.ts';
 
 	type Props = {
 		/** Dipanggil sekali sesudah cek run aktif: run-nya, atau `null` bila tidak ada atau gagal. */
@@ -46,7 +47,7 @@
 		<div class="min-w-0">
 			<!-- Nomor sesi di baris sendiri agar tidak ikut terpotong saat nama koleksi panjang. -->
 			<p class="text-sm text-fg-muted">
-				Latihan berjalan · Band {run.band} · Sesi {run.session_number}
+				Latihan berjalan · {bandShortName(run.band)} · Sesi {run.session_number}
 			</p>
 			<p class="mt-0.5 line-clamp-2 font-semibold">
 				{collectionName?.(run) ?? humanizeSlug(run.collection)}
