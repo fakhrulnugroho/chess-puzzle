@@ -168,7 +168,7 @@
 		if (!target) return;
 		const controller = new AbortController();
 		puzzleApi
-			.getSessionCatalog({ signal: controller.signal })
+			.getSessionCatalog(target.band, { signal: controller.signal })
 			.then((catalog) => {
 				if (controller.signal.aborted) return;
 				const collection = catalog.collections.find(
@@ -460,7 +460,7 @@
 		<div class="rounded-xl border border-border bg-surface-raised p-4">
 			<p class="text-sm text-fg-muted">Sedang berjalan</p>
 			<p class="mt-1 font-semibold">
-				{humanizeSlug(active.collection)} · Sesi {active.session_number}
+				{humanizeSlug(active.collection)} · Band {active.band} · Sesi {active.session_number}
 			</p>
 			<p class="mt-1 text-sm text-fg-muted">
 				{progress.answered} dari {progress.total} puzzle sudah dijawab.

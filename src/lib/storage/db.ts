@@ -7,13 +7,16 @@ import type { PracticeRun } from '#lib/api/practice.ts';
 import type { RushRun } from '#lib/api/puzzle-rush.ts';
 
 export const DB_NAME = 'chess-puzzle';
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /** Run latihan seperti tersimpan: `PracticeRun` tanpa `summary`, yang dihitung saat dibaca. */
 export type StoredPracticeRun = Omit<PracticeRun, 'summary'>;
 
 /** Run yang belum punya `id`; nilainya diberikan IndexedDB saat disimpan. */
 export type NewPracticeRun = Omit<StoredPracticeRun, 'id'>;
+
+/** Run latihan versi 1 sampai 3, sebelum sesi punya band. */
+export type LegacyPracticeRun = Omit<StoredPracticeRun, 'band'>;
 
 /** Run Puzzle Rush yang sudah selesai, seperti tersimpan. */
 export type StoredRushRun = RushRun;
@@ -22,12 +25,22 @@ export type StoredRushRun = RushRun;
 export type NewRushRun = Omit<StoredRushRun, 'id'>;
 
 export interface PuzzleDb extends DBSchema {
+	/** Run latihan versi 1 sampai 3; tidak dibaca lagi (lihat cabang versi 4 di `upgrade`). */
 	practice_runs: {
 		key: number;
-		value: StoredPracticeRun;
+		value: LegacyPracticeRun;
 		indexes: {
 			/** `[collection, session_number]`. */
 			session: [string, number];
+			status: string;
+		};
+	};
+	practice_band_runs: {
+		key: number;
+		value: StoredPracticeRun;
+		indexes: {
+			/** `[collection, band, session_number]`. */
+			session: [string, number, number];
 			status: string;
 		};
 	};
@@ -66,7 +79,7 @@ export function openPuzzleDb(name: string = DB_NAME): Promise<PuzzleDatabase> {
 					let cursor = await runs.openCursor();
 					while (cursor) {
 						if ('provider' in cursor.value) {
-							const run: StoredPracticeRun & { provider?: unknown } = { ...cursor.value };
+							const run: LegacyPracticeRun & { provider?: unknown } = { ...cursor.value };
 							delete run.provider;
 							await cursor.update(run);
 						}
@@ -81,6 +94,21 @@ export function openPuzzleDb(name: string = DB_NAME): Promise<PuzzleDatabase> {
 						// Transaksi sudah batal.
 					}
 				});
+			}
+			if (oldVersion < 4) {
+				// Sesi kini dikenali dari koleksi, band rating, dan nomornya, dan isi semua sesi berubah
+				// bersama data per band. Run lama tidak bisa dipetakan ke sesi baru, jadi dibuang: run
+				// disimpan di store baru. Store lama hanya dihapus bila cabang versi 3 tidak ikut berjalan
+				// di upgrade ini, karena cabang itu masih menelusuri store lama secara asinkron dan
+				// menghapusnya di tengah jalan bisa membatalkan seluruh upgrade. Perangkat dari versi di
+				// bawah 3 (dan database baru) menyimpan store lama yang tidak dibaca lagi.
+				const runs = db.createObjectStore('practice_band_runs', {
+					keyPath: 'id',
+					autoIncrement: true
+				});
+				runs.createIndex('session', ['collection', 'band', 'session_number']);
+				runs.createIndex('status', 'status');
+				if (oldVersion === 3) db.deleteObjectStore('practice_runs');
 			}
 		},
 		// Tab lain membuka versi skema yang lebih baru: lepaskan koneksi ini agar upgrade-nya tidak

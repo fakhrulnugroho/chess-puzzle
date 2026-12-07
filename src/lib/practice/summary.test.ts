@@ -148,6 +148,7 @@ function run(id: number, fields: Partial<StoredPracticeRun> = {}): StoredPractic
 	return {
 		id,
 		collection: 'c',
+		band: 1200,
 		session_number: 1,
 		status: 'completed',
 		started_at: `2026-01-0${id}T00:00:00.000Z`,
@@ -171,7 +172,7 @@ describe('newestFirst', () => {
 });
 
 describe('buildHistory', () => {
-	const REF = { collection: 'c', number: 1 };
+	const REF = { collection: 'c', band: 1200, number: 1 };
 	const CURRENT = [
 		{ id: 'p:2', set: 's' },
 		{ id: 'p:1', set: 's' },
@@ -186,7 +187,7 @@ describe('buildHistory', () => {
 			ended_at: null
 		});
 		const history = buildHistory(REF, CURRENT, [newer, older]);
-		expect(history).toMatchObject({ collection: 'c', session_number: 1 });
+		expect(history).toMatchObject({ collection: 'c', band: 1200, session_number: 1 });
 		expect(history.runs.map((item) => [item.id, item.hash_matches_current])).toEqual([
 			[2, true],
 			[1, false]
@@ -242,9 +243,14 @@ describe('sessionStats', () => {
 			run(1),
 			run(2),
 			run(3, { session_number: 2, status: 'abandoned' }),
-			run(4, { collection: 'x', status: 'running' })
+			run(4, { collection: 'x', status: 'running' }),
+			// Sesi bernomor sama di band lain dihitung terpisah.
+			run(5, { band: 1400 })
 		]);
-		expect([...stats.completed]).toEqual([['c/1', 2]]);
-		expect(stats.activeRun).toEqual({ id: 4, collection: 'x', number: 1 });
+		expect([...stats.completed]).toEqual([
+			['c/1200/1', 2],
+			['c/1400/1', 1]
+		]);
+		expect(stats.activeRun).toEqual({ id: 4, collection: 'x', band: 1200, number: 1 });
 	});
 });

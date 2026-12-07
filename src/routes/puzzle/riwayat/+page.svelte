@@ -76,7 +76,9 @@
 	// Kolom aplikasi selalu sempit, jadi tabel per puzzle memuat 4 latihan sekaligus.
 	const windowSize = 4;
 
-	const title = $derived(ref ? humanizeSlug(ref.collection) : 'Riwayat sesi');
+	const title = $derived(
+		ref ? `${humanizeSlug(ref.collection)} · Band ${ref.band}` : 'Riwayat sesi'
+	);
 
 	useShellChrome(() => ({ header: topBar }));
 	const view = $derived(history ? buildHistoryView(history) : null);

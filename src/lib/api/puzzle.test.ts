@@ -11,43 +11,42 @@ import {
 	type PuzzleGroup
 } from './puzzle';
 
-const SESSION_REF = { collection: 'tactics-set', number: 12 };
+const SESSION_REF = { collection: 'tactics-set', band: 1200, number: 12 };
 
 describe('formatSessionRef / parseSessionRef', () => {
-	it('bolak-balik tanpa kehilangan slug dan nomor', () => {
-		expect(formatSessionRef(SESSION_REF)).toBe('tactics-set/12');
+	it('bolak-balik tanpa kehilangan slug, band, dan nomor', () => {
+		expect(formatSessionRef(SESSION_REF)).toBe('tactics-set/1200/12');
 		expect(parseSessionRef(formatSessionRef(SESSION_REF))).toEqual(SESSION_REF);
 	});
 
 	it('AC-6: round-trip collection bergaris miring', () => {
-		const ref = { collection: 'a/b', number: 3 };
+		const ref = { collection: 'a/b', band: 400, number: 3 };
 		expect(parseSessionRef(formatSessionRef(ref))).toEqual(ref);
 	});
 
 	it('AC-6: parseSessionRef mengembalikan null bila decode bagian gagal', () => {
-		expect(parseSessionRef('%E0%A4%A/1')).toBeNull();
-	});
-
-	it('membaca link lama berprefiks lichess', () => {
-		expect(parseSessionRef('lichess/tactics-set/12')).toEqual(SESSION_REF);
-		expect(parseSessionRef('lichess/a%2Fb/3')).toEqual({ collection: 'a/b', number: 3 });
+		expect(parseSessionRef('%E0%A4%A/1200/1')).toBeNull();
 	});
 
 	it.each([
 		null,
 		'',
 		'a',
-		'a/b/1',
-		'lichess/a/b/1',
-		'other-source/a/1',
-		'/1',
-		'a/0',
-		'a/-1',
-		'a/1.5',
-		'a/x',
-		'a/01',
-		'a/ 1',
-		'lichess//1'
+		// Link lama tanpa band, termasuk yang berprefiks lichess.
+		'tactics-set/12',
+		'lichess/tactics-set/12',
+		'lichess/a/1200/1',
+		'/1200/1',
+		'a//1',
+		'a/1200/0',
+		'a/0/1',
+		'a/-1200/1',
+		'a/1200/1.5',
+		'a/x/1',
+		'a/1200/x',
+		'a/01200/1',
+		'a/1200/01',
+		'a/1200/ 1'
 	])('menolak %j', (value) => {
 		expect(parseSessionRef(value)).toBeNull();
 	});
@@ -114,7 +113,13 @@ describe('groupSessionCatalog', () => {
 	const catalog = (
 		collections: PracticeSessionCollection[],
 		active_run: PracticeSessionCatalog['active_run'] = null
-	): PracticeSessionCatalog => ({ source: SOURCE, groups: GROUPS, active_run, collections });
+	): PracticeSessionCatalog => ({
+		band: 1200,
+		source: SOURCE,
+		groups: GROUPS,
+		active_run,
+		collections
+	});
 
 	it('mengelompokkan per grup dengan urutan dari katalog', () => {
 		const groups = groupSessionCatalog(
@@ -163,7 +168,7 @@ describe('groupSessionCatalog', () => {
 					collection('queen-endgame', 'endgame'),
 					collection('rook-endgame', 'endgame.rook', 4, 3)
 				],
-				{ id: 7, collection: 'rook-endgame', number: 3 }
+				{ id: 7, collection: 'rook-endgame', band: 1200, number: 3 }
 			)
 		);
 

@@ -1,51 +1,84 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DATASET_VERSION } from './band-dataset.ts';
-import type { CatalogFile, CollectionFile } from './dataset.ts';
-import { buildSessionCatalog, createLocalPuzzleApi, DataNotFoundError } from './local.ts';
-import { EMPTY_STATS, type SessionStats } from '#lib/practice/summary.ts';
+import { createBandStore } from '#lib/data/bands.ts';
 import { createDataFiles } from '#lib/data/files.ts';
+import { EMPTY_STATS, type SessionStats } from '#lib/practice/summary.ts';
+import { DATASET_VERSION, type BandCatalogFile, type BandFile } from './band-dataset.ts';
+import { buildSessionCatalog, createLocalPuzzleApi, DataNotFoundError } from './local.ts';
 
-const CATALOG: CatalogFile = {
+const BAND_FILE = 'bands/1200.h1.json';
+
+const CATALOG: BandCatalogFile = {
 	version: DATASET_VERSION,
 	source: { name: 'Lichess', url: 'https://lichess.example', license: 'CC0-1.0' },
 	groups: [{ slug: 'tactics', name: 'Taktik' }],
+	bands: [
+		{ band: 1200, rating_min: 1200, rating_max: 1399, file: BAND_FILE, bytes: 100, total: 4 },
+		// Ada di katalog, tetapi berkasnya hilang.
+		{
+			band: 1400,
+			rating_min: 1400,
+			rating_max: 1599,
+			file: 'bands/1400.h2.json',
+			bytes: 1,
+			total: 1
+		}
+	],
 	collections: [
+		{
+			collection: 'forks',
+			name: 'Forks',
+			group: 'tactics',
+			bands: [{ band: 1400, sessions: 1, total: 1 }]
+		},
 		{
 			collection: 'mates',
 			name: 'Mates',
 			group: 'tactics',
-			total: 3,
-			sessions: [
-				{ number: 1, count: 2, rating_min: 900, rating_max: 1200 },
-				{ number: 2, count: 1 }
-			]
+			bands: [{ band: 1200, sessions: 2, total: 3 }]
+		},
+		{
+			collection: 'pins',
+			name: 'Pins',
+			group: 'tactics',
+			bands: [{ band: 1200, sessions: 1, total: 1 }]
 		}
 	]
 };
 
-const PUZZLE_A = { id: 'p:a', fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] };
+const PUZZLE_A = { id: 'p:a', fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'], rating: 1250 };
 
-const MATES: CollectionFile = {
+const BAND: BandFile = {
 	version: DATASET_VERSION,
-	collection: 'mates',
-	sessions: [
-		[
-			{ ...PUZZLE_A, set: 'm1' },
-			{ ...PUZZLE_A, id: 'p:b', set: 'm1' }
-		],
-		[{ ...PUZZLE_A, id: 'p:c', set: 'm2' }]
+	band: 1200,
+	collections: [
+		{
+			collection: 'mates',
+			sessions: [
+				[
+					{ ...PUZZLE_A, set: 'm1' },
+					{ ...PUZZLE_A, id: 'p:b', set: 'm1' }
+				],
+				[{ ...PUZZLE_A, id: 'p:c', set: 'm2' }]
+			]
+		},
+		{ collection: 'pins', sessions: [[{ ...PUZZLE_A, id: 'p:d', set: 'all' }]] }
 	]
 };
 
 const STATS: SessionStats = {
-	completed: new Map([['mates/2', 3]]),
-	activeRun: { id: 7, collection: 'mates', number: 1 }
+	completed: new Map([
+		['mates/1200/2', 3],
+		// Sesi bernomor sama di band lain tidak ikut.
+		['mates/1400/1', 5]
+	]),
+	activeRun: { id: 7, collection: 'mates', band: 1200, number: 1 }
 };
 
+const BASE = 'https://app.test/data/';
+
 function fakeFetch(files: Record<string, unknown>) {
-	// `url` di api() selalu menghasilkan string, jadi input fetch palsu ini string.
 	return vi.fn((input: string) => {
-		const body = files[input.replace('/data/', '')];
+		const body = files[input.slice(BASE.length)];
 		return Promise.resolve(
 			body === undefined
 				? new Response('not found', { status: 404 })
@@ -55,96 +88,131 @@ function fakeFetch(files: Record<string, unknown>) {
 }
 
 function api(files: Record<string, unknown>, stats: SessionStats = STATS) {
-	const fetch = fakeFetch(files);
+	const fetch = fakeFetch(files) as unknown as typeof globalThis.fetch;
+	const url = (path: string) => `${BASE}${path}`;
+	const bands = createBandStore({ fetch, url });
+	const prune = vi.spyOn(bands, 'prune');
 	const local = createLocalPuzzleApi({
-		files: createDataFiles({
-			fetch: fetch as unknown as typeof globalThis.fetch,
-			url: (path) => `/data/${path}`
-		}),
+		files: createDataFiles({ fetch, url }),
+		bands,
 		getStats: () => Promise.resolve(stats)
 	});
-	return { fetch, local };
+	return { fetch: fetch as unknown as ReturnType<typeof fakeFetch>, local, prune };
 }
 
-const FILES = { 'catalog.json': CATALOG, 'sessions/mates.json': MATES };
+const FILES = { 'catalog.json': CATALOG, [BAND_FILE]: BAND };
 
 describe('buildSessionCatalog', () => {
-	it('menempelkan status latihan ke tiap sesi', () => {
-		const catalog = buildSessionCatalog(CATALOG, STATS);
+	it('hanya koleksi di band itu, dengan jumlah puzzle dan status latihan tiap sesi', () => {
+		const catalog = buildSessionCatalog(CATALOG, BAND, STATS);
+
+		expect(catalog.band).toBe(1200);
 		expect(catalog.active_run).toEqual(STATS.activeRun);
-		expect(catalog.collections[0]).toMatchObject({ active: true, total: 3 });
+		expect(catalog.collections.map((c) => [c.collection, c.total, c.active])).toEqual([
+			['mates', 3, true],
+			['pins', 1, false]
+		]);
 		expect(catalog.collections[0].sessions).toEqual([
-			{ number: 1, count: 2, rating_min: 900, rating_max: 1200, completed_runs: 0, active: true },
+			{ number: 1, count: 2, completed_runs: 0, active: true },
 			{ number: 2, count: 1, completed_runs: 3, active: false }
 		]);
 	});
 
-	it('run aktif di sesi yang tidak ada di katalog diabaikan', () => {
-		const stats = {
-			...EMPTY_STATS,
-			activeRun: { id: 1, collection: 'mates', number: 9 }
-		};
-		const catalog = buildSessionCatalog(CATALOG, stats);
-		expect(catalog.active_run).toBeNull();
-		expect(catalog.collections[0].active).toBe(false);
+	it('run aktif di band lain atau di sesi yang tidak ada diabaikan', () => {
+		for (const activeRun of [
+			{ id: 1, collection: 'mates', band: 1400, number: 1 },
+			{ id: 1, collection: 'mates', band: 1200, number: 9 }
+		]) {
+			const catalog = buildSessionCatalog(CATALOG, BAND, { ...EMPTY_STATS, activeRun });
+			expect(catalog.active_run).toBeNull();
+			expect(catalog.collections[0].active).toBe(false);
+		}
 	});
 });
 
 describe('createLocalPuzzleApi', () => {
-	it('getSessionCatalog menggabungkan berkas katalog dengan status', async () => {
-		const { local } = api(FILES);
-		const catalog = await local.getSessionCatalog();
+	it('getSessionCatalog memuat berkas band dan membersihkan cache band lama sekali', async () => {
+		const { local, prune } = api(FILES);
+
+		const catalog = await local.getSessionCatalog(1200);
 		expect(catalog.source).toEqual(CATALOG.source);
 		expect(catalog.groups).toEqual(CATALOG.groups);
 		expect(catalog.collections[0].sessions[1].completed_runs).toBe(3);
+
+		await local.getCatalog();
+		expect(prune).toHaveBeenCalledTimes(1);
+		expect(prune).toHaveBeenCalledWith(CATALOG.bands);
 	});
 
-	it('getSession mengembalikan puzzle sesi beserta jumlah sesi koleksi', async () => {
+	it('getSessionCatalog menolak band yang tidak ada di katalog atau berkasnya hilang', async () => {
 		const { local } = api(FILES);
-		await expect(local.getSession({ collection: 'mates', number: 2 })).resolves.toEqual({
-			collection: 'mates',
-			number: 2,
-			session_count: 2,
-			puzzles: MATES.sessions[1]
-		});
+
+		await expect(local.getSessionCatalog(600)).rejects.toBeInstanceOf(DataNotFoundError);
+		await expect(local.getSessionCatalog(1400)).rejects.toBeInstanceOf(DataNotFoundError);
 	});
 
-	it('getSession menolak nomor atau koleksi yang tidak ada', async () => {
+	it('getSession mengembalikan puzzle sesi beserta jumlah sesi koleksi di band itu', async () => {
 		const { local } = api(FILES);
-		await expect(local.getSession({ collection: 'mates', number: 3 })).rejects.toBeInstanceOf(
-			DataNotFoundError
-		);
-		await expect(local.getSession({ collection: 'lain', number: 1 })).rejects.toBeInstanceOf(
-			DataNotFoundError
+
+		await expect(local.getSession({ collection: 'mates', band: 1200, number: 2 })).resolves.toEqual(
+			{
+				collection: 'mates',
+				band: 1200,
+				number: 2,
+				session_count: 2,
+				puzzles: BAND.collections[0].sessions[1]
+			}
 		);
 	});
 
-	it('getPuzzle mencari di koleksi, tanpa field set, dan memuat berkasnya sekali', async () => {
+	it('getSession menolak nomor, koleksi, atau band yang tidak ada', async () => {
+		const { local } = api(FILES);
+
+		for (const ref of [
+			{ collection: 'mates', band: 1200, number: 3 },
+			{ collection: 'forks', band: 1200, number: 1 },
+			{ collection: 'mates', band: 600, number: 1 }
+		]) {
+			await expect(local.getSession(ref)).rejects.toBeInstanceOf(DataNotFoundError);
+		}
+	});
+
+	it('getPuzzle mencari di koleksi dan band asal, tanpa field set, dan memuat berkasnya sekali', async () => {
 		const { local, fetch } = api(FILES);
-		const ref = { collection: 'mates' };
+		const ref = { collection: 'mates', band: 1200 };
+
 		await expect(local.getPuzzle(ref, 'p:c')).resolves.toEqual({ ...PUZZLE_A, id: 'p:c' });
 		await expect(local.getPuzzle(ref, 'p:a')).resolves.toEqual(PUZZLE_A);
 		await expect(local.getPuzzle(ref, 'p:x')).resolves.toBeNull();
-		await expect(local.getPuzzle({ collection: 'lain' }, 'p:a')).resolves.toBeNull();
-		expect(fetch.mock.calls.filter(([url]) => url.endsWith('mates.json'))).toHaveLength(1);
+		// Puzzle koleksi lain tidak dicari.
+		await expect(local.getPuzzle(ref, 'p:d')).resolves.toBeNull();
+		await expect(local.getPuzzle({ collection: 'mates', band: 600 }, 'p:a')).resolves.toBeNull();
+		expect(fetch.mock.calls.filter(([url]) => url.endsWith(BAND_FILE))).toHaveLength(1);
 	});
 
 	it('kegagalan selain 404 ditolak dan bisa dicoba lagi', async () => {
-		const fetch = vi
-			.fn<typeof globalThis.fetch>()
-			.mockResolvedValueOnce(new Response('', { status: 500 }))
-			.mockResolvedValue(new Response(JSON.stringify(MATES)));
+		const fetch = vi.fn((input: string) => {
+			if (input.endsWith('catalog.json')) return Promise.resolve(Response.json(CATALOG));
+			return Promise.resolve(new Response('', { status: 500 }));
+		});
+		const url = (path: string) => `${BASE}${path}`;
 		const local = createLocalPuzzleApi({
-			files: createDataFiles({ fetch, url: (p) => p }),
+			files: createDataFiles({ fetch: fetch as unknown as typeof globalThis.fetch, url }),
+			bands: createBandStore({ fetch: fetch as unknown as typeof globalThis.fetch, url }),
 			getStats: () => Promise.resolve(EMPTY_STATS)
 		});
-		const ref = { collection: 'mates' };
+		const ref = { collection: 'mates', band: 1200 };
+
 		await expect(local.getPuzzle(ref, 'p:a')).rejects.toThrow('HTTP 500');
+		fetch.mockImplementation((input: string) =>
+			Promise.resolve(Response.json(input.endsWith('catalog.json') ? CATALOG : BAND))
+		);
 		await expect(local.getPuzzle(ref, 'p:a')).resolves.toEqual(PUZZLE_A);
 	});
 
-	it('menolak berkas dengan versi data berbeda', async () => {
+	it('menolak katalog dengan versi data berbeda', async () => {
 		const { local } = api({ ...FILES, 'catalog.json': { ...CATALOG, version: 99 } });
-		await expect(local.getSessionCatalog()).rejects.toThrow('Versi data');
+
+		await expect(local.getSessionCatalog(1200)).rejects.toThrow('Versi data');
 	});
 });

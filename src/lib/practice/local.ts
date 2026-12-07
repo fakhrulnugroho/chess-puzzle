@@ -80,12 +80,12 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 
 	async function readActive(): Promise<StoredPracticeRun | null> {
 		const db = await options.db();
-		return (await db.getFromIndex('practice_runs', 'status', 'running')) ?? null;
+		return (await db.getFromIndex('practice_band_runs', 'status', 'running')) ?? null;
 	}
 
 	async function read(id: number): Promise<StoredPracticeRun> {
 		const db = await options.db();
-		const run = await db.get('practice_runs', id);
+		const run = await db.get('practice_band_runs', id);
 		if (!run) throw new RunNotFoundError(`Run latihan ${id} tidak ada.`);
 		return run;
 	}
@@ -96,7 +96,7 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 		change: (run: StoredPracticeRun) => StoredPracticeRun | null
 	): Promise<StoredPracticeRun> {
 		const db = await options.db();
-		const tx = db.transaction('practice_runs', 'readwrite');
+		const tx = db.transaction('practice_band_runs', 'readwrite');
 		const run = await tx.store.get(id);
 		if (!run) {
 			tx.abort();
@@ -125,6 +125,7 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 			const session = await options.getSession(ref);
 			const fresh: NewPracticeRun = {
 				collection: session.collection,
+				band: session.band,
 				session_number: session.number,
 				status: 'running',
 				started_at: now(),
@@ -141,7 +142,7 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 				}))
 			};
 			const db = await options.db();
-			const tx = db.transaction('practice_runs', 'readwrite');
+			const tx = db.transaction('practice_band_runs', 'readwrite');
 			const active = await tx.store.index('status').getKey('running');
 			if (active !== undefined) {
 				tx.abort();
@@ -220,8 +221,9 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 		getHistory: async (ref: PracticeSessionRef): Promise<PracticeHistory> => {
 			const session = await options.getSession(ref);
 			const db = await options.db();
-			const runs = await db.getAllFromIndex('practice_runs', 'session', [
+			const runs = await db.getAllFromIndex('practice_band_runs', 'session', [
 				session.collection,
+				session.band,
 				session.number
 			]);
 			const current = session.puzzles.map((puzzle) => ({ id: puzzle.id, set: puzzle.set }));
@@ -231,7 +233,7 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 		/** Status latihan semua sesi untuk katalog. */
 		getStats: async (): Promise<SessionStats> => {
 			const db = await options.db();
-			return sessionStats(await db.getAll('practice_runs'));
+			return sessionStats(await db.getAll('practice_band_runs'));
 		}
 	};
 }

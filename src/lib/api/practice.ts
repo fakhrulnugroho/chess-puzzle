@@ -32,6 +32,8 @@ export interface PracticeRunSummary {
 export interface PracticeRun {
 	id: number;
 	collection: string;
+	/** Batas bawah rating band sesi. */
+	band: number;
 	session_number: number;
 	status: PracticeRunStatus;
 	started_at: string;
@@ -95,6 +97,7 @@ export interface TrendPoint {
 
 export interface PracticeHistory {
 	collection: string;
+	band: number;
 	session_number: number;
 	/** Terbaru dulu. */
 	runs: HistoryRun[];
@@ -105,6 +108,6 @@ export interface PracticeHistory {
 }
 
 /** Sesi asal sebuah run, untuk dibandingkan atau dijadikan `?sesi=`. */
-export function runSessionRef(run: Pick<PracticeRun, 'collection' | 'session_number'>) {
-	return { collection: run.collection, number: run.session_number };
+export function runSessionRef(run: Pick<PracticeRun, 'collection' | 'band' | 'session_number'>) {
+	return { collection: run.collection, band: run.band, number: run.session_number };
 }

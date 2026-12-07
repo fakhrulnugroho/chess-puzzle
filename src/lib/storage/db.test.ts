@@ -39,15 +39,16 @@ const legacyRun = (collection: string, session_number: number, status = 'complet
 });
 
 describe('openPuzzleDb', () => {
-	it('database baru memakai index sesi tanpa provider', async () => {
+	it('database baru menyimpan run di store band dengan index sesi berband', async () => {
 		const db = await open(`db-fresh-${++counter}`);
 		expect(db.version).toBe(DB_VERSION);
-		const tx = db.transaction('practice_runs');
-		expect(tx.store.index('session').keyPath).toEqual(['collection', 'session_number']);
+		const tx = db.transaction('practice_band_runs');
+		expect(tx.store.index('session').keyPath).toEqual(['collection', 'band', 'session_number']);
+		expect(tx.store.index('status').keyPath).toBe('status');
 		await tx.done;
 	});
 
-	it('versi 2 naik ke versi 3: provider dibuang tanpa kehilangan run', async () => {
+	it('versi 2 naik ke versi 4: cabang versi 3 tetap selesai, run lama tidak dipakai lagi', async () => {
 		const name = `db-v2-${++counter}`;
 		const old = await openDB(name, 2, {
 			upgrade(db) {
@@ -66,17 +67,36 @@ describe('openPuzzleDb', () => {
 		old.close();
 
 		const db = await open(name);
-		const runs = await db.getAll('practice_runs');
-		expect(runs).toHaveLength(3);
-		expect(runs.some((run) => 'provider' in run)).toBe(false);
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const { provider, ...rest } = first;
-		expect(runs[0]).toEqual({ ...rest, id: 1 });
+		expect(db.version).toBe(DB_VERSION);
+		// Store lama dibiarkan karena cabang versi 3 masih menelusurinya di upgrade yang sama.
+		const legacy = await db.getAll('practice_runs');
+		expect(legacy).toHaveLength(3);
+		expect(legacy.some((run) => 'provider' in run)).toBe(false);
+		expect(await db.count('practice_band_runs')).toBe(0);
+		expect(await db.getFromIndex('practice_band_runs', 'status', 'running')).toBeUndefined();
+		expect(await db.count('rush_runs')).toBe(1);
+	});
 
-		const session = await db.getAllFromIndex('practice_runs', 'session', ['sicilian-defense', 1]);
-		expect(session.map((run) => run.id)).toEqual([1, 2]);
-		const running = await db.getFromIndex('practice_runs', 'status', 'running');
-		expect(running).toMatchObject({ id: 3, collection: 'rook-endgame', session_number: 2 });
+	it('versi 3 naik ke versi 4: run lama dibuang, run rush tetap', async () => {
+		const name = `db-v3-${++counter}`;
+		const old = await openDB(name, 3, {
+			upgrade(db) {
+				const runs = db.createObjectStore('practice_runs', { keyPath: 'id', autoIncrement: true });
+				runs.createIndex('session', ['collection', 'session_number']);
+				runs.createIndex('status', 'status');
+				const rush = db.createObjectStore('rush_runs', { keyPath: 'id', autoIncrement: true });
+				rush.createIndex('client_run_id', 'client_run_id', { unique: true });
+			}
+		});
+		// eslint-disable-next-line @typescript-eslint/no-unused-vars
+		const { provider, ...run } = legacyRun('sicilian-defense', 1, 'running');
+		await old.add('practice_runs', run);
+		await old.add('rush_runs', { client_run_id: 'x', mode: 'blitz_3m' });
+		old.close();
+
+		const db = await open(name);
+		expect([...db.objectStoreNames]).toEqual(['practice_band_runs', 'rush_runs']);
+		expect(await db.count('practice_band_runs')).toBe(0);
 		expect(await db.count('rush_runs')).toBe(1);
 	});
 });

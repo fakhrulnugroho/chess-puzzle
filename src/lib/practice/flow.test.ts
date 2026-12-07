@@ -9,7 +9,7 @@ import {
 	runProgress
 } from './flow';
 
-const REF = { collection: 'alekhine-defense', number: 1 };
+const REF = { collection: 'alekhine-defense', band: 1200, number: 1 };
 
 function puzzle(
 	position: number,
@@ -31,6 +31,7 @@ function run(overrides: Partial<PracticeRun> = {}): PracticeRun {
 	return {
 		id: 1,
 		collection: REF.collection,
+		band: REF.band,
 		session_number: REF.number,
 		status: 'running',
 		started_at: '2026-12-05T10:00:00+07:00',
@@ -60,7 +61,7 @@ describe('decideStart', () => {
 		expect(decideStart(active, REF)).toEqual({ kind: 'resume', run: active });
 	});
 
-	it.each([{ collection: 'sicilian' }, { session_number: 2 }])(
+	it.each([{ collection: 'sicilian' }, { band: 1400 }, { session_number: 2 }])(
 		'konflik bila run berjalan untuk sesi lain (%j)',
 		(overrides) => {
 			const active = run(overrides);

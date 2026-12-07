@@ -38,6 +38,7 @@ function collection(
 }
 
 const CATALOG: PracticeSessionCatalog = {
+	band: 1200,
 	source: { name: 'Lichess', url: 'https://lichess.org', license: 'CC0-1.0' },
 	groups: [
 		{ slug: 'opening', name: 'Pembukaan' },
@@ -59,11 +60,7 @@ describe('formatCollectionRef / parseCollectionRef', () => {
 		expect(formatCollectionRef({ collection: 'alekhine' })).toBe('alekhine');
 	});
 
-	it('membaca link lama berprefiks lichess', () => {
-		expect(parseCollectionRef('lichess/alekhine')).toEqual({ collection: 'alekhine' });
-	});
-
-	it.each([null, '', ' ', 'lichess/', 'a/b', 'a/b/c', '%E0%A4%A', 'lichess/%E0%A4%A'])(
+	it.each([null, '', ' ', 'lichess/', 'lichess/alekhine', 'a/b', 'a/b/c', '%E0%A4%A'])(
 		'menolak %s',
 		(value) => {
 			expect(parseCollectionRef(value)).toBeNull();

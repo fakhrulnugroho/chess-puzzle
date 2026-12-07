@@ -10,6 +10,7 @@
 		type PracticeSessionInfo
 	} from '#lib/api/puzzle.ts';
 	import TopBar from '#lib/components/TopBar.svelte';
+	import { readBand } from '#lib/puzzle/band.ts';
 	import {
 		blockIndexOf,
 		collectionProgress,
@@ -28,6 +29,10 @@
 	type LoadError = { kind: 'collection' | 'request'; message: string };
 
 	const COLLECTION_NOT_FOUND = 'Koleksi tidak ditemukan. Pilih koleksi lain dari daftar.';
+	const NO_BAND = 'Pilih band rating dulu di halaman Puzzle.';
+
+	/** Band pilihan di halaman Puzzle; sesi yang ditampilkan milik band ini. */
+	const band = readBand();
 
 	let ref = $state.raw<CollectionRef | null>(null);
 	let located = $state.raw<LocatedCollection | null>(null);
@@ -51,7 +56,7 @@
 	);
 	const title = $derived(collection?.name ?? (ref ? humanizeSlug(ref.collection) : 'Koleksi'));
 	const eyebrow = $derived(
-		located ? [located.sourceName, ...located.groupNames].join(' · ') : undefined
+		located ? [located.sourceName, ...located.groupNames, `Band ${band}`].join(' · ') : undefined
 	);
 
 	useShellChrome(() => ({ header: topBar }));
@@ -71,9 +76,13 @@
 			loadError = { kind: 'collection', message: COLLECTION_NOT_FOUND };
 			return;
 		}
+		if (band === null) {
+			loadError = { kind: 'collection', message: NO_BAND };
+			return;
+		}
 		const controller = new AbortController();
 		puzzleApi
-			.getSessionCatalog({ signal: controller.signal })
+			.getSessionCatalog(band, { signal: controller.signal })
 			.then((catalog) => {
 				if (controller.signal.aborted) return;
 				located = locateCollection(catalog, target);
@@ -95,8 +104,10 @@
 
 	/** Nilai query `?sesi=` untuk halaman latihan dan riwayat. */
 	function sessionParam(number: number) {
-		if (!collection) return '';
-		return encodeURIComponent(formatSessionRef({ collection: collection.collection, number }));
+		if (!collection || band === null) return '';
+		return encodeURIComponent(
+			formatSessionRef({ collection: collection.collection, band, number })
+		);
 	}
 
 	const formatCount = (count: number) => count.toLocaleString('id-ID');

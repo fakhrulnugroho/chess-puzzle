@@ -23,10 +23,7 @@ export function formatCollectionRef({ collection }: CollectionRef): string {
 	return encodeURIComponent(collection);
 }
 
-/**
- * Kebalikan `formatCollectionRef`, juga untuk bentuk lama `lichess/<koleksi>`; null bila formatnya
- * salah atau decode gagal.
- */
+/** Kebalikan `formatCollectionRef`; null bila formatnya salah atau decode gagal. */
 export function parseCollectionRef(value: string | null): CollectionRef | null {
 	const decoded = decodeRefParts(value, 1);
 	return decoded ? { collection: decoded[0] } : null;

@@ -34,11 +34,8 @@ export interface Puzzle {
 export interface PracticeSessionInfo {
 	/** Mulai dari 1, tanpa loncatan. */
 	number: number;
-	/** Jumlah puzzle di sesi ini; tidak selalu 50. */
+	/** Jumlah puzzle di sesi ini; tidak selalu sama. */
 	count: number;
-	/** Rating terendah dan tertinggi; tidak ada bila salah satu puzzle tanpa rating. */
-	rating_min?: number;
-	rating_max?: number;
 	/** Jumlah run `completed` sesi ini; run `abandoned` dan `running` tidak dihitung. */
 	completed_runs: number;
 	/** Sesi ini sedang punya run `running`. */
@@ -50,6 +47,7 @@ export interface PracticeSessionCollection {
 	name: string;
 	/** Path slug grup, dipisah `.` untuk grup anak, mis. `endgame.rook`. */
 	group: string;
+	/** Jumlah puzzle koleksi di band katalog. */
 	total: number;
 	/** Salah satu sesinya sedang punya run `running`. */
 	active: boolean;
@@ -60,6 +58,7 @@ export interface PracticeSessionCollection {
 export interface PracticeSessionActiveRun {
 	id: number;
 	collection: string;
+	band: number;
 	number: number;
 }
 
@@ -70,11 +69,17 @@ export interface DataSource {
 	license: string;
 }
 
+/** Katalog sesi satu band rating: hanya koleksi yang punya sesi di band itu. */
 export interface PracticeSessionCatalog {
+	/** Batas bawah rating band. */
+	band: number;
 	source: DataSource;
 	/** Pohon grup dalam urutan tampil. */
 	groups: PuzzleGroup[];
-	/** `null` bila tidak ada run yang berjalan. Paling banyak satu sesi yang aktif. */
+	/**
+	 * Run yang berjalan bila sesinya ada di band ini, selain itu `null`. Paling banyak satu sesi
+	 * yang aktif.
+	 */
 	active_run: PracticeSessionActiveRun | null;
 	collections: PracticeSessionCollection[];
 }
@@ -90,32 +95,28 @@ export interface SessionPuzzle extends Puzzle {
  */
 export interface PracticeSession {
 	collection: string;
+	band: number;
 	number: number;
 	session_count: number;
 	puzzles: SessionPuzzle[];
 }
 
-/** Satu sesi latihan diidentifikasi oleh slug koleksi dan nomornya (mulai 1). */
+/** Satu sesi latihan diidentifikasi oleh slug koleksi, band rating, dan nomornya (mulai 1). */
 export interface PracticeSessionRef {
 	collection: string;
+	/** Batas bawah rating band, mis. `1200`. */
+	band: number;
 	number: number;
 }
 
 export { ApiError, type RequestOptions } from './http.ts';
 
 /**
- * Bagian awal ref di link versi lama (`lichess/<koleksi>/<n>` dan `lichess/<koleksi>`), saat data
- * masih dikelompokkan per sumber. Link lama tetap terbaca; link baru tidak memakainya.
- */
-export const LEGACY_REF_PREFIX = 'lichess';
-
-/**
- * Memecah nilai query menjadi `size` bagian yang sudah di-decode, dengan `LEGACY_REF_PREFIX` di
- * depan diabaikan. Null bila jumlah bagian salah, ada bagian kosong, atau decode gagal.
+ * Memecah nilai query menjadi `size` bagian yang sudah di-decode. Null bila jumlah bagian salah,
+ * ada bagian kosong, atau decode gagal.
  */
 export function decodeRefParts(value: string | null, size: number): string[] | null {
-	let parts = value?.split('/') ?? [];
-	if (parts.length === size + 1 && parts[0] === LEGACY_REF_PREFIX) parts = parts.slice(1);
+	const parts = value?.split('/') ?? [];
 	if (parts.length !== size) return null;
 	let decoded: string[];
 	try {
@@ -126,27 +127,34 @@ export function decodeRefParts(value: string | null, size: number): string[] | n
 	return decoded.some((part) => part.trim() === '') ? null : decoded;
 }
 
-/**
- * Sesi ref ke nilai query `?sesi=`, mis. `sicilian-defense/12`. Slug di-encode agar slug yang
- * memuat `/` tidak memecah format; slug tanpa karakter khusus menghasilkan string yang sama seperti
- * tanpa encode.
- */
-export function formatSessionRef({ collection, number }: PracticeSessionRef): string {
-	return `${encodeURIComponent(collection)}/${number}`;
+/** Bilangan bulat ≥ 1 dari teks angka tanpa nol di depan, atau null. */
+function positiveInteger(raw: string): number | null {
+	if (!/^[1-9]\d*$/.test(raw)) return null;
+	const number = Number(raw);
+	return Number.isSafeInteger(number) ? number : null;
 }
 
 /**
- * Kebalikan `formatSessionRef`, juga untuk bentuk lama `lichess/<koleksi>/<n>`. Mengembalikan null
- * bila formatnya salah, decode gagal, atau nomornya bukan bilangan bulat ≥ 1.
+ * Sesi ref ke nilai query `?sesi=`, mis. `sicilian-defense/1200/12`. Slug di-encode agar slug yang
+ * memuat `/` tidak memecah format; slug tanpa karakter khusus menghasilkan string yang sama seperti
+ * tanpa encode.
+ */
+export function formatSessionRef({ collection, band, number }: PracticeSessionRef): string {
+	return `${encodeURIComponent(collection)}/${band}/${number}`;
+}
+
+/**
+ * Kebalikan `formatSessionRef`. Mengembalikan null bila formatnya salah, decode gagal, atau band
+ * dan nomornya bukan bilangan bulat ≥ 1. Link versi lama (tanpa band) tidak terbaca.
  */
 export function parseSessionRef(value: string | null): PracticeSessionRef | null {
-	const decoded = decodeRefParts(value, 2);
+	const decoded = decodeRefParts(value, 3);
 	if (!decoded) return null;
-	const [collection, raw] = decoded;
-	if (!/^[1-9]\d*$/.test(raw)) return null;
-	const number = Number(raw);
-	if (!Number.isSafeInteger(number)) return null;
-	return { collection, number };
+	const [collection, rawBand, rawNumber] = decoded;
+	const band = positiveInteger(rawBand);
+	const number = positiveInteger(rawNumber);
+	if (band === null || number === null) return null;
+	return { collection, band, number };
 }
 
 /** `mate-in-2` → `Mate in 2`. Dipakai sebagai judul bila nama asli dari katalog tidak dimuat. */

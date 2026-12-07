@@ -18,12 +18,18 @@
 		type PracticeSessionCollection,
 		type SessionGroupNode
 	} from '#lib/api/puzzle.ts';
+	import type { CatalogBand } from '#lib/puzzle/band-dataset.ts';
+	import { bandLabel, readBand, saveBand } from '#lib/puzzle/band.ts';
 	import {
 		collectionProgress,
 		filterSessionCatalog,
 		formatCollectionRef
 	} from '#lib/puzzle/catalog.ts';
 
+	/** Band di katalog; `null` selagi katalog dimuat. */
+	let bands = $state.raw<CatalogBand[] | null>(null);
+	/** Band yang dipilih; `null` bila belum dipilih atau pilihan lama tidak ada lagi di katalog. */
+	let band = $state<number | null>(readBand());
 	let groups = $state.raw<SessionGroupNode[] | null>(null);
 	let source = $state.raw<DataSource | null>(null);
 	/** Daftar koleksi apa adanya dari katalog, untuk mencari nama koleksi run yang berjalan. */
@@ -35,18 +41,29 @@
 	const searching = $derived(query.trim() !== '');
 	const shown = $derived(groups ? filterSessionCatalog(groups, query) : null);
 
-	// Diambil di browser: $effect tidak berjalan saat prerender. `attempt` memicu muat ulang.
+	// Diambil di browser: $effect tidak berjalan saat prerender. `attempt` memicu muat ulang, dan
+	// mengganti band memuat katalog sesi band itu (berkasnya diunduh bila belum ada di perangkat).
 	$effect(() => {
 		void attempt;
+		const chosen = band;
 		const controller = new AbortController();
 		const options = { signal: controller.signal };
 		error = null;
+		groups = null;
 		puzzleApi
-			.getSessionCatalog(options)
-			.then((sessions) => {
+			.getCatalog()
+			.then(async (catalog) => {
+				if (controller.signal.aborted) return;
+				bands = catalog.bands;
+				source = catalog.source;
+				if (chosen === null) return;
+				if (!catalog.bands.some((item) => item.band === chosen)) {
+					band = null;
+					return;
+				}
+				const sessions = await puzzleApi.getSessionCatalog(chosen, options);
 				if (controller.signal.aborted) return;
 				collections = sessions.collections;
-				source = sessions.source;
 				groups = groupSessionCatalog(sessions);
 			})
 			.catch((err: unknown) => {
@@ -55,6 +72,14 @@
 			});
 		return () => controller.abort();
 	});
+
+	function chooseBand(event: Event) {
+		const value = Number((event.currentTarget as HTMLSelectElement).value);
+		if (!Number.isInteger(value) || value === band) return;
+		saveBand(value);
+		query = '';
+		band = value;
+	}
 
 	const formatCount = (count: number) => count.toLocaleString('id-ID');
 
@@ -147,13 +172,42 @@
 				<span>Coba lagi</span>
 			</button>
 		</div>
+	{:else if !bands}
+		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
+			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
+			<span>Memuat daftar band…</span>
+		</p>
+	{/if}
+
+	{#if bands && bands.length > 0}
+		<label class="flex flex-col gap-1.5">
+			<span class="text-sm font-medium">Band rating</span>
+			<select
+				value={band ?? ''}
+				onchange={chooseBand}
+				class="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-base outline-none focus:border-accent"
+			>
+				{#if band === null}
+					<option value="" disabled>Pilih band…</option>
+				{/if}
+				{#each bands as item (item.band)}
+					<option value={item.band}>{bandLabel(item)}</option>
+				{/each}
+			</select>
+		</label>
+	{/if}
+
+	{#if error || !bands}
+		<!-- Galat dan pemuatan katalog sudah ditampilkan di atas. -->
+	{:else if band === null}
+		<p class="text-fg-muted">Pilih band rating yang sesuai kemampuanmu untuk melihat koleksinya.</p>
 	{:else if !groups || !shown}
 		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
 			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
 			<span>Memuat daftar sesi…</span>
 		</p>
 	{:else if groups.length === 0}
-		<p class="text-fg-muted">Belum ada sesi latihan yang tersedia.</p>
+		<p class="text-fg-muted">Belum ada sesi latihan di band ini.</p>
 	{:else}
 		<!-- Tombol hapus bawaan WebKit disembunyikan: warnanya tidak ikut token dan targetnya terlalu kecil. -->
 		<div class="relative">

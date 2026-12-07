@@ -45,7 +45,9 @@
 	<div class="flex flex-col gap-3 rounded-xl border border-accent bg-surface-raised p-4">
 		<div class="min-w-0">
 			<!-- Nomor sesi di baris sendiri agar tidak ikut terpotong saat nama koleksi panjang. -->
-			<p class="text-sm text-fg-muted">Latihan berjalan · Sesi {run.session_number}</p>
+			<p class="text-sm text-fg-muted">
+				Latihan berjalan · Band {run.band} · Sesi {run.session_number}
+			</p>
 			<p class="mt-0.5 line-clamp-2 font-semibold">
 				{collectionName?.(run) ?? humanizeSlug(run.collection)}
 			</p>

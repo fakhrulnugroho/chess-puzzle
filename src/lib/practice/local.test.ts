@@ -13,8 +13,10 @@ import {
 	RunNotRunningError
 } from './local.ts';
 
-const REF: PracticeSessionRef = { collection: 'c', number: 1 };
+const REF: PracticeSessionRef = { collection: 'c', band: 1200, number: 1 };
 const OTHER: PracticeSessionRef = { ...REF, number: 2 };
+/** Sesi bernomor sama di band lain: sesi yang berbeda. */
+const OTHER_BAND: PracticeSessionRef = { ...REF, band: 1400 };
 
 const PUZZLE = { fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] };
 
@@ -26,6 +28,7 @@ function getSession(ref: PracticeSessionRef): Promise<PracticeSession> {
 	if (!ids) return Promise.reject(new DataNotFoundError('tidak ada'));
 	return Promise.resolve({
 		collection: ref.collection,
+		band: ref.band,
 		number: ref.number,
 		session_count: 2,
 		puzzles: ids.map((id) => ({ ...PUZZLE, id, set: 's' }))
@@ -77,6 +80,7 @@ describe('createLocalPracticeApi', () => {
 		const run = await api.start(REF);
 		expect(run).toMatchObject({
 			collection: 'c',
+			band: 1200,
 			session_number: 1,
 			status: 'running',
 			started_at: '2026-01-01T00:00:00.000Z',
@@ -183,9 +187,13 @@ describe('createLocalPracticeApi', () => {
 		const fresh = await api.start(REF);
 		await api.answer(fresh.id, 1, SKIPPED);
 		await api.answer(fresh.id, 2, SOLVED);
+		const elsewhere = await api.start(OTHER_BAND);
+		await api.answer(elsewhere.id, 1, SOLVED);
+		await api.answer(elsewhere.id, 2, SOLVED);
 		await api.start(OTHER);
 
 		const history = await api.getHistory(REF);
+		expect(history).toMatchObject({ collection: 'c', band: 1200, session_number: 1 });
 		expect(history.runs.map((run) => [run.id, run.hash_matches_current])).toEqual([
 			[fresh.id, true],
 			[old.id, false]
@@ -210,7 +218,7 @@ describe('createLocalPracticeApi', () => {
 		databases.push(connection);
 		const reopened = createLocalPracticeApi({ db: () => Promise.resolve(connection), getSession });
 		const stats = await reopened.getStats();
-		expect([...stats.completed]).toEqual([['c/1', 1]]);
-		expect(stats.activeRun).toEqual({ id: running.id, collection: 'c', number: 2 });
+		expect([...stats.completed]).toEqual([['c/1200/1', 1]]);
+		expect(stats.activeRun).toEqual({ id: running.id, collection: 'c', band: 1200, number: 2 });
 	});
 });
