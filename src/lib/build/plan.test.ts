@@ -3,12 +3,14 @@ import { config } from '../../../scripts/dataset.config.ts';
 import type { DatasetConfig } from './config.ts';
 import {
 	accepts,
+	bandOf,
 	bucketOf,
 	countedThemes,
 	endgameSlug,
 	groupPositions,
 	levelOf,
 	lookupOpening,
+	planBands,
 	planLichess,
 	planRush
 } from './plan.ts';
@@ -89,6 +91,68 @@ describe('planLichess', () => {
 		const digest = clone();
 		digest.lichess.sha256 = 'abc';
 		expect(() => planLichess(digest.lichess)).toThrow('sha256');
+	});
+});
+
+describe('planBands', () => {
+	const plan = (rules: DatasetConfig) => planBands(rules.bands, rules.lichess.quality);
+
+	it('memotong rentang bawaan jadi 13 band dengan filter rentangnya', () => {
+		const { bands } = plan(config);
+
+		expect(bands.map((band) => band.key)).toEqual([
+			400, 600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400, 2600, 2800
+		]);
+		expect(bands[0].filter).toEqual({
+			rating: { min: 400, max: 599 },
+			maxRatingDeviation: 100,
+			minPopularity: 80,
+			minPlays: 300
+		});
+		expect(bands[3].filter.minPlays).toBe(1000);
+		expect(bands[12].filter.rating).toEqual({ min: 2800, max: 2999 });
+	});
+
+	it('menolak rentang yang bukan kelipatan lebar band', () => {
+		const rules = clone();
+		rules.bands.width = 300;
+
+		expect(() => plan(rules)).toThrow('bukan kelipatan bands.width 300');
+	});
+
+	it('menolak rentang quality yang bercelah, tumpang tindih, atau tidak di tepi band', () => {
+		const gap = clone();
+		gap.lichess.quality[1].rating.min = 1200;
+		expect(() => plan(gap)).toThrow('quality[1].rating 1200-1999 meninggalkan celah 1000-1199');
+
+		const overlap = clone();
+		overlap.lichess.quality[1].rating.min = 800;
+		expect(() => plan(overlap)).toThrow('quality[1].rating 800-1999 tumpang tindih');
+
+		const edge = clone();
+		edge.lichess.quality[0].rating.max = 1099;
+		edge.lichess.quality[1].rating.min = 1100;
+		expect(() => plan(edge)).toThrow('quality[0].rating.max 1099 tidak jatuh di tepi band');
+	});
+
+	it('menolak quality yang tidak menutup sampai rating.max', () => {
+		const short = clone();
+		short.lichess.quality[2].rating.max = 2799;
+		expect(() => plan(short)).toThrow('quality berakhir di 2799, bands.rating.max 2999');
+
+		const long = clone();
+		long.lichess.quality[2].rating.max = 3199;
+		expect(() => plan(long)).toThrow('melewati bands.rating.max 2999');
+	});
+
+	it('menentukan band dari rating, termasuk di batas, dan null di luar rentang', () => {
+		const bands = plan(config);
+
+		expect([400, 599, 600, 1999, 2000, 2999].map((r) => bandOf(bands, r))).toEqual([
+			0, 0, 1, 7, 8, 12
+		]);
+		expect(bandOf(bands, 399)).toBeNull();
+		expect(bandOf(bands, 3000)).toBeNull();
 	});
 });
 

@@ -2,6 +2,8 @@
 // bawah batas yang akan masuk lebih dulu bila dump diperbarui.
 
 import type { BuildResult } from './pipeline.ts';
+import { BLACK, WHITE } from './row.ts';
+import type { StockResult } from './stock.ts';
 
 const join = (counts: number[]) => counts.join(' / ');
 
@@ -86,6 +88,77 @@ export function formatReport(result: BuildResult, verbose = false): string[] {
 			for (const reject of bucket.rejects)
 				lines.push(`rush ${bucket.name}: ${reject.id}: ${reject.reason}`);
 		}
+	}
+	return lines;
+}
+
+/**
+ * Laporan `build-data --report-only`: stok puzzle yang lolos filter kualitas per band, untuk
+ * menentukan jatah per band. Kolom band diberi nama menurut batas bawahnya.
+ */
+export function formatStockReport(result: StockResult, verbose = false): string[] {
+	const bands = result.bands.map(String);
+	const lines: string[] = [
+		`baris ${result.rows}, rusak ${result.malformed.length}, di luar rentang band ${result.outOfRange}`,
+		''
+	];
+
+	const summary = [
+		['BAND', 'BARIS', 'LOLOS', 'OPENING', 'MIDDLEGAME', 'ENDGAME', 'TANPA FASE', 'DIABAIKAN']
+	];
+	result.tallies.forEach((tally, i) => {
+		summary.push([
+			bands[i],
+			...[
+				tally.rows,
+				tally.kept,
+				tally.opening,
+				tally.middlegame,
+				tally.endgame,
+				tally.noPhase,
+				tally.ignored
+			].map(String)
+		]);
+	});
+	lines.push(...table(summary, [1, 2, 3, 4, 5, 6, 7]), '');
+
+	const numeric = bands.map((_, i) => i + 2);
+	for (const [colour, label] of [
+		[WHITE, 'OPENING PUTIH'],
+		[BLACK, 'OPENING HITAM']
+	] as const) {
+		const rows = [['#', label, ...bands, 'TOTAL']];
+		result.openings.forEach((opening, rank) => {
+			const counts = opening.counts.map((band) => band[colour]);
+			rows.push([
+				String(rank + 1),
+				opening.slug,
+				...counts.map(String),
+				String(counts.reduce((total, n) => total + n, 0))
+			]);
+		});
+		lines.push(...table(rows, [0, ...numeric, bands.length + 2]), '');
+	}
+
+	if (result.belowCut.length > 0) {
+		const below = [['DI BAWAH BATAS', 'PUTIH', 'HITAM', 'TAG']];
+		for (const opening of result.belowCut) {
+			const colour = (side: number) =>
+				String(opening.counts.reduce((total, band) => total + band[side], 0));
+			below.push([opening.slug, colour(WHITE), colour(BLACK), opening.tag || '(grup)']);
+		}
+		lines.push(...table(below, [1, 2]), '');
+	}
+
+	const phases = [['KOLEKSI', ...bands, 'TOTAL']];
+	for (const phase of result.phases) {
+		phases.push([phase.slug, ...phase.counts.map(String), String(phase.total)]);
+	}
+	lines.push(...table(phases, [...numeric.map((col) => col - 1), bands.length + 1]));
+
+	if (verbose) {
+		lines.push('');
+		for (const reject of result.malformed) lines.push(`${reject.id}: ${reject.reason}`);
 	}
 	return lines;
 }

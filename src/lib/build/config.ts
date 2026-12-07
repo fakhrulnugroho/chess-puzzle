@@ -56,13 +56,29 @@ export interface EndgameRule {
 	themes: string[] | 'rest';
 }
 
+/**
+ * Band rating latihan: `rating` dipotong jadi band selebar `width`, dikenali dari batas bawahnya.
+ * Band ikut mengidentifikasi sesi, jadi batasnya tidak ikut aturan seleksi.
+ */
+export interface BandRules {
+	rating: RatingRange;
+	width: number;
+}
+
 export interface LichessRules {
 	/** Tanggal unduh dump; ikut tercatat sebagai `upstream_version`. */
 	version: string;
 	/** Sidik jari berkas dump. */
 	sha256: string;
 	catalogGroups: PuzzleGroup[];
+	/**
+	 * Filter kualitas per rentang rating; rentangnya bersambung, batasnya di tepi band, dan menutup
+	 * `bands.rating` persis.
+	 */
+	quality: KeepFilter[];
+	/** Diganti `quality` dan band di tahap 1b. */
 	keepOnly: KeepFilter;
+	/** Diganti band di tahap 1b. */
 	levels: LevelRule[];
 	openings: {
 		group: string;
@@ -113,6 +129,7 @@ export interface RushRules {
 }
 
 export interface DatasetConfig {
+	bands: BandRules;
 	lichess: LichessRules;
 	sessions: SessionRules;
 	rush: RushRules;

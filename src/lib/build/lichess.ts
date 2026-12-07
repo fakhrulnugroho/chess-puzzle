@@ -10,6 +10,7 @@ import {
 	lookupOpening,
 	passes,
 	phaseCollections,
+	registerOpening,
 	type LichessPlan,
 	type OpeningInfo
 } from './plan.ts';
@@ -54,7 +55,7 @@ export class LichessScan {
 				this.malformed.push({ id: row.id, reason: `FEN "${row.fen}" tanpa sisi yang jalan` });
 				return;
 			}
-			this.addOpening(opening);
+			registerOpening(plan, this.openings, opening);
 			this.file(opening.slug, plan.colours.length, colour, row);
 		} else if (phase === 'middlegame' || phase === 'endgame') {
 			const level = levelOf(plan, row.rating);
@@ -66,26 +67,6 @@ export class LichessScan {
 		} else {
 			this.noPhase++;
 		}
-	}
-
-	/** Opening dari tag family tidak boleh memakai slug aturan atau family lain. */
-	private addOpening(opening: OpeningInfo) {
-		const previous = this.openings.get(opening.slug);
-		if (previous) {
-			if (previous.tag !== opening.tag) {
-				throw new Error(
-					`family "${previous.tag}" dan "${opening.tag}" sama-sama berslug "${opening.slug}"; letakkan di openings.groups`
-				);
-			}
-			return;
-		}
-		const owner = this.plan.reserved.get(opening.slug);
-		if (opening.tag !== '' && owner) {
-			throw new Error(
-				`family "${opening.tag}" berslug "${opening.slug}", slug milik ${owner}; klaim di sebuah grup atau abaikan`
-			);
-		}
-		this.openings.set(opening.slug, opening);
 	}
 
 	private file(slug: string, buckets: number, bucket: number, row: LichessRow) {

@@ -10,9 +10,13 @@
 import type { DatasetConfig } from '../src/lib/build/config.ts';
 
 export const config: DatasetConfig = {
+	// Band rating latihan: 400-599, 600-799, ..., 2800-2999. Band ikut mengidentifikasi sesi
+	// (koleksi/band/nomor), jadi mengubah batasnya memutus riwayat semua band.
+	bands: { rating: { min: 400, max: 2999 }, width: 200 },
+
 	lichess: {
-		version: '2026-12-01',
-		sha256: '7b0d235fa40cfd7fdb7df1fec56a96b3b6ee1496b32ed2eb05be90d0ebf94253',
+		version: '2026-12-07',
+		sha256: '5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a',
 
 		// Pohon grup katalog; urutannya adalah urutan tampil. Koleksi menyebut grupnya lewat path
 		// (slug, atau induk.anak bila bersarang; paling dalam 2 tingkat lewat children).
@@ -22,6 +26,31 @@ export const config: DatasetConfig = {
 			{ slug: 'endgame', name: 'Endgame' }
 		],
 
+		// Filter kualitas latihan per rentang rating. Rentang harus bersambung tanpa celah dan tanpa
+		// tumpang tindih, menutup bands.rating persis, dan setiap batasnya jatuh di tepi band. Puzzle
+		// rating rendah dan sangat tinggi lebih jarang dimainkan, jadi syaratnya lebih longgar.
+		quality: [
+			{
+				rating: { min: 400, max: 999 },
+				maxRatingDeviation: 100,
+				minPopularity: 80,
+				minPlays: 300
+			},
+			{
+				rating: { min: 1000, max: 1999 },
+				maxRatingDeviation: 80,
+				minPopularity: 85,
+				minPlays: 1000
+			},
+			{
+				rating: { min: 2000, max: 2999 },
+				maxRatingDeviation: 90,
+				minPopularity: 80,
+				minPlays: 500
+			}
+		],
+
+		// keepOnly dan levels masih dipakai build lama; keduanya diganti quality dan band di tahap 1b.
 		// Puzzle yang tidak memenuhi semua syarat ini dibuang: harus di rentang rating dan sudah mapan
 		// (deviasi rating rendah, populer, banyak dimainkan).
 		keepOnly: {

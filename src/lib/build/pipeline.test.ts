@@ -6,6 +6,7 @@ import type { LichessRow } from './row.ts';
 
 /** Konfigurasi kecil: satu opening teratas, dua level, dua bucket rush selebar 100. */
 const config: DatasetConfig = {
+	bands: { rating: { min: 1400, max: 1599 }, width: 100 },
 	lichess: {
 		version: '2026-01-01',
 		sha256: '0'.repeat(64),
@@ -13,6 +14,14 @@ const config: DatasetConfig = {
 			{ slug: 'opening', name: 'Pembukaan' },
 			{ slug: 'middlegame', name: 'Middlegame' },
 			{ slug: 'endgame', name: 'Endgame' }
+		],
+		quality: [
+			{
+				rating: { min: 1400, max: 1599 },
+				maxRatingDeviation: 80,
+				minPopularity: 85,
+				minPlays: 1000
+			}
 		],
 		keepOnly: {
 			rating: { min: 1500, max: 1599 },

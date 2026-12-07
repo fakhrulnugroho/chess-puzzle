@@ -6,6 +6,7 @@ import type { PuzzleGroup } from '#lib/api/puzzle.ts';
 import { RUSH_MODE_IDS, type RushMode } from '#lib/api/puzzle-rush.ts';
 import type { RatingRange } from '#lib/rush/pool.ts';
 import type {
+	BandRules,
 	EndgameRule,
 	KeepFilter,
 	LichessRules,
@@ -357,8 +358,110 @@ export function phaseCollections(plan: LichessPlan): PhaseCollection[] {
 	];
 }
 
+/**
+ * Mencatat opening yang ditemukan di `openings`. Opening dari tag family tidak boleh memakai slug
+ * aturan (`reserved`) atau slug family lain.
+ */
+export function registerOpening(
+	plan: LichessPlan,
+	openings: Map<string, OpeningInfo>,
+	opening: OpeningInfo
+) {
+	const previous = openings.get(opening.slug);
+	if (previous) {
+		if (previous.tag !== opening.tag) {
+			throw new Error(
+				`family "${previous.tag}" dan "${opening.tag}" sama-sama berslug "${opening.slug}"; letakkan di openings.groups`
+			);
+		}
+		return;
+	}
+	const owner = plan.reserved.get(opening.slug);
+	if (opening.tag !== '' && owner) {
+		throw new Error(
+			`family "${opening.tag}" berslug "${opening.slug}", slug milik ${owner}; klaim di sebuah grup atau abaikan`
+		);
+	}
+	openings.set(opening.slug, opening);
+}
+
 /** Puzzle lolos filter kualitas Lichess. */
 export const passes = (plan: LichessPlan, row: LichessRow) => keep(plan.filter, row);
+
+// --- Band rating latihan ---
+
+export interface Band {
+	/** Batas bawah rating band, juga kuncinya. */
+	key: number;
+	rating: RatingRange;
+	/** Filter kualitas rentang `quality` yang memuat band ini, dengan rating band. */
+	filter: KeepFilter;
+}
+
+export interface BandPlan {
+	rating: RatingRange;
+	width: number;
+	bands: Band[];
+}
+
+/**
+ * Band selebar `width` yang menutup `bands.rating`, masing-masing dengan filter kualitasnya.
+ * Rentang `quality` harus bersambung tanpa celah atau tumpang tindih, berakhir di tepi band, dan
+ * menutup `bands.rating` persis.
+ */
+export function planBands(rules: BandRules, quality: KeepFilter[]): BandPlan {
+	const { rating, width } = rules;
+	if (!(Number.isInteger(rating.min) && rating.min >= 1 && rating.max >= rating.min)) {
+		throw new Error(`bands.rating butuh 1 <= min <= max, dapat ${rating.min}..${rating.max}`);
+	}
+	if (!Number.isInteger(width) || width < 1)
+		throw new Error(`bands.width minimal 1, dapat ${width}`);
+	if ((rating.max - rating.min + 1) % width !== 0) {
+		throw new Error(
+			`bands.rating ${rating.min}..${rating.max} bukan kelipatan bands.width ${width}`
+		);
+	}
+	if (quality.length === 0) throw new Error('lichess.quality kosong');
+
+	const bands: Band[] = [];
+	let next = rating.min;
+	quality.forEach((filter, i) => {
+		const at = `lichess.quality[${i}]`;
+		const { min: lo, max: hi } = filter.rating;
+		checkFilter(at, filter);
+		if (lo < next) {
+			throw new Error(
+				`${at}.rating ${lo}-${hi} tumpang tindih dengan rentang sebelumnya; harus mulai di ${next}`
+			);
+		}
+		if (lo > next) {
+			throw new Error(
+				`${at}.rating ${lo}-${hi} meninggalkan celah ${next}-${lo - 1}; harus mulai di ${next}`
+			);
+		}
+		if (hi > rating.max) {
+			throw new Error(`${at}.rating ${lo}-${hi} melewati bands.rating.max ${rating.max}`);
+		}
+		if ((hi + 1 - rating.min) % width !== 0) {
+			throw new Error(`${at}.rating.max ${hi} tidak jatuh di tepi band selebar ${width}`);
+		}
+		for (let start = lo; start <= hi; start += width) {
+			const range = { min: start, max: start + width - 1 };
+			bands.push({ key: start, rating: range, filter: { ...filter, rating: range } });
+		}
+		next = hi + 1;
+	});
+	if (next - 1 !== rating.max) {
+		throw new Error(`lichess.quality berakhir di ${next - 1}, bands.rating.max ${rating.max}`);
+	}
+	return { rating, width, bands };
+}
+
+/** Indeks band sebuah rating, atau `null` bila di luar `bands.rating`. */
+export function bandOf(plan: BandPlan, rating: number): number | null {
+	if (!contains(plan.rating, rating)) return null;
+	return Math.floor((rating - plan.rating.min) / plan.width);
+}
 
 // --- Puzzle Rush ---
 

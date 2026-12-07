@@ -5,10 +5,11 @@ import { buildDataset, type Dataset } from '#lib/puzzle/dataset.ts';
 import { buildRushPool, type RushPoolFile } from '#lib/rush/pool.ts';
 import { SOURCE, type DatasetConfig } from './config.ts';
 import { buildLichess, LichessScan, type LichessBuild } from './lichess.ts';
-import { planLichess, planRush } from './plan.ts';
+import { planBands, planLichess, planRush } from './plan.ts';
 import type { LichessRow, Reject } from './row.ts';
 import { buildRush, RushScan, type RushBuild } from './rush.ts';
 import { generateSessions } from './sessions.ts';
+import { buildStock, StockScan, type StockResult } from './stock.ts';
 
 export interface BuildResult {
 	dataset: Dataset;
@@ -86,5 +87,37 @@ export function createBuilder(config: DatasetConfig): Builder {
 				malformed: [...malformed, ...lichessScan.malformed]
 			};
 		}
+	};
+}
+
+export interface StockBuilder {
+	add(row: LichessRow): void;
+	reject(reject: Reject): void;
+	/** Menyusun stok per koleksi dan band; tidak memilih puzzle dan tidak membentuk data. */
+	finish(): StockResult;
+}
+
+/**
+ * Pemindai stok untuk `build-data --report-only`. Konfigurasi diperiksa di sini, termasuk pool rush,
+ * supaya konfigurasi yang salah tetap gagal sebelum dump dibaca.
+ */
+export function createStockBuilder(config: DatasetConfig): StockBuilder {
+	const lichessPlan = planLichess(config.lichess);
+	const bandPlan = planBands(config.bands, config.lichess.quality);
+	planRush(config.rush);
+	const scan = new StockScan(lichessPlan, bandPlan);
+	const rejected: Reject[] = [];
+	let rows = 0;
+
+	return {
+		add(row) {
+			rows++;
+			scan.add(row);
+		},
+		reject(reject) {
+			rows++;
+			rejected.push(reject);
+		},
+		finish: () => buildStock(scan, lichessPlan, bandPlan, rows, rejected)
 	};
 }
