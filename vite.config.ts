@@ -43,7 +43,16 @@ export default defineConfig({
 					],
 					// Halaman prerender tidak berbeda per query (mis. /puzzle/latihan?sesi=…), jadi query
 					// diabaikan saat mencocokkan precache. Tanpa ini navigasinya jatuh ke fallback beranda.
-					ignoreURLParametersMatching: [/.*/]
+					ignoreURLParametersMatching: [/.*/],
+					// Runtime onnxruntime (±15 MB) melewati batas precache, jadi disimpan saat pertama
+					// diunduh. Namanya ber-hash, sehingga versi lama cukup digeser oleh maxEntries.
+					runtimeCaching: [
+						{
+							urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
+							handler: 'CacheFirst',
+							options: { cacheName: 'ort-wasm', expiration: { maxEntries: 2 } }
+						}
+					]
 				},
 				manifest: {
 					id: '/',
@@ -72,6 +81,8 @@ export default defineConfig({
 			}
 		)
 	],
+	// Worker Maia (src/lib/maia/maia.worker.ts) memuat onnxruntime-web sebagai ES module.
+	worker: { format: 'es' },
 	test: {
 		expect: { requireAssertions: true },
 		projects: [

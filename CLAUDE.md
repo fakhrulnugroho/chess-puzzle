@@ -6,8 +6,8 @@ Aplikasi latihan puzzle catur berbentuk PWA mobile-first. SvelteKit 3 (Svelte 5 
 Tailwind CSS v4 murni, `adapter-static`, dan `@vite-pwa/sveltekit` v2.
 
 Repo ini fork dari `../frontend/` yang dipangkas jadi khusus puzzle (sesi latihan dan Puzzle
-Rush), untuk dipakai sendiri secara offline. Challenge, mode main, dan Maia sudah dibuang.
-Latihan sesi dan Puzzle Rush sudah berjalan tanpa server: katalog, sesi, isi puzzle, dan pool rush
+Rush), untuk dipakai sendiri secara offline, ditambah main satu partai melawan Maia (`/main`).
+Challenge dan halaman `/lab/maia` sudah dibuang. Latihan sesi dan Puzzle Rush sudah berjalan tanpa server: katalog, sesi, isi puzzle, dan pool rush
 dibaca dari `static/data/`, dan run keduanya disimpan di IndexedDB. Tanpa login dan tanpa panggilan
 ke server. Aplikasinya untuk semua tingkat: sesi latihan dikelompokkan per band rating selebar 200
 (400–599 sampai 2800–2999), dan pengguna memilih band-nya. Katalog dan Puzzle Rush tersedia offline
@@ -120,6 +120,17 @@ ada `load` yang mengambil data.
   localStorage (`rush/outbox.ts`) sebelum run berjalan dihapus, lalu disimpan ke `rush_runs`;
   simpan ulang dengan `client_run_id` dan isi sama tidak dicatat ganda. Run yang ditolak
   (`RushRunRejectedError`) dibuang dari antrean, galat lain disimpan ulang bertahap.
+- **Lawan Maia** (`/main`, `src/lib/maia/`): model Maia-3 23M fp16 (ONNX, ±46 MB, URL Hugging
+  Face dikunci ke satu commit di `maia/config.ts`) dijalankan `onnxruntime-web` satu thread di
+  worker (`maia.worker.ts`, dibungkus `MaiaClient` di `client.ts`). Model baru diunduh sesudah
+  pengguna menekan "Unduh Maia" (`model.svelte.ts`), lalu disimpan di Cache API `maia-models`.
+  `encode.ts`/`decode.ts` mengubah FEN ke tensor dan logit ke peluang langkah legal; `play.ts`
+  (level Elo, sampling top-p/temperature) dan `think-time.ts` (lama berpikir mirip manusia, mode
+  panik) fungsi murni teruji; `debug.ts` mencetak keputusan Maia ke console hanya saat dev.
+  Layar bermainnya `MaiaGame.svelte`; partai yang berjalan disimpan di localStorage
+  `chess-coach:maia-game` (`chess/saved-game.ts`, versi 4, dipulihkan dengan memainkan ulang
+  langkahnya). Kode ini salinan dari `../frontend/` tanpa bagian challenge (props `onover`/`ended`
+  di `MaiaGame` dibuang).
 - **Pengambilan data** ada di halaman: `$effect` + `AbortController`, dengan `attempt` counter
   untuk "Coba lagi". Data lokal tidak bisa dibatalkan, jadi `signal.aborted` dipakai untuk
   membuang hasil yang basi.
@@ -133,8 +144,9 @@ ada `load` yang mengambil data.
   reset data hanya menghapus kunci berprefiks `chess-coach:`.
 - **Reset data** (`src/lib/storage/reset.ts`, dipanggil dari `/pengaturan`): mengosongkan semua
   store IndexedDB dalam satu transaksi (database tidak dihapus karena koneksi bersama masih
-  terbuka), menghapus cache `chess-coach-bands`, dan menghapus kunci localStorage berprefiks
-  `chess-coach:`. Precache service worker tidak disentuh. Sesudahnya halaman dimuat ulang penuh,
+  terbuka), menghapus cache `chess-coach-bands` dan `maia-models`, dan menghapus kunci
+  localStorage berprefiks `chess-coach:`. Precache service worker dan cache runtime `ort-wasm`
+  tidak disentuh. Sesudahnya halaman dimuat ulang penuh,
   karena beberapa modul menyimpan salinan data di memori. Penyimpanan baru di luar ketiga tempat
   itu harus ditambahkan ke reset.
 - Test hanya mencakup modul `.ts` (fungsi murni, klien API, penyimpanan lokal, auth); komponen dan
@@ -157,6 +169,8 @@ warisan `../frontend/` dan menyebut fitur yang sudah dibuang; buat ulang lewat `
   kembali ke `client/data/**`. Batas per berkas dinaikkan ke 5 MB
   (`maximumFileSizeToCacheInBytes`); berkas yang melewatinya menggagalkan build. Rute dinamis (mis. `/puzzle/[id]`) nanti butuh `fallback` di `adapter()` serta opsi
   `kit.adapterFallback` dan `kit.spa` di `withPwa`.
+- Runtime onnxruntime (`.wasm`, ±15 MB) tidak di-precache: `runtimeCaching` menyimpannya ke cache
+  `ort-wasm` saat pertama diunduh. Worker dibundel sebagai ES module (`worker: { format: 'es' }`).
 - `magicast` wajib terpasang walau ditandai peer opsional; tanpa itu build `generateSW` gagal.
 
 ## Desain mobile-first

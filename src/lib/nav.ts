@@ -1,5 +1,5 @@
 import type { RouteId } from '$app/types';
-import { House, Puzzle, type LucideIcon } from '@lucide/svelte';
+import { House, Puzzle, Swords, type LucideIcon } from '@lucide/svelte';
 
 export type NavItem = {
 	/** Route statis tanpa parameter, agar bisa dipakai langsung dengan resolve(). */
@@ -11,7 +11,8 @@ export type NavItem = {
 /** Menu utama; dipakai bottom nav. */
 export const navItems: NavItem[] = [
 	{ href: '/', label: 'Beranda', icon: House },
-	{ href: '/puzzle', label: 'Puzzle', icon: Puzzle }
+	{ href: '/puzzle', label: 'Puzzle', icon: Puzzle },
+	{ href: '/main', label: 'Main', icon: Swords }
 ];
 
 /**

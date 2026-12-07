@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BAND_CACHE_NAME } from '#lib/data/bands.ts';
+import { MODEL_CACHE_NAME } from '#lib/maia/config.ts';
 import { openPuzzleDb, type NewPracticeRun, type NewRushRun, type PuzzleDatabase } from './db.ts';
 import { resetDeviceData, STORAGE_PREFIX } from './reset.ts';
 
@@ -75,13 +76,18 @@ describe('resetDeviceData', () => {
 		expect(await db.count('rush_runs')).toBe(1);
 	});
 
-	it('menghapus cache level saja, cache lain tetap', async () => {
+	it('menghapus cache level dan model Maia saja, cache lain tetap', async () => {
 		const db = await filledDb();
-		const caches = new MemoryCaches([BAND_CACHE_NAME, 'workbox-precache-v2']);
+		const caches = new MemoryCaches([
+			BAND_CACHE_NAME,
+			MODEL_CACHE_NAME,
+			'ort-wasm',
+			'workbox-precache-v2'
+		]);
 		const result = await resetDeviceData({ db: () => Promise.resolve(db), caches, storage: null });
 
 		expect(result.failed).toEqual([]);
-		expect([...caches.names]).toEqual(['workbox-precache-v2']);
+		expect([...caches.names]).toEqual(['ort-wasm', 'workbox-precache-v2']);
 	});
 
 	it('menghapus semua kunci aplikasi, kunci lain di origin yang sama tetap', async () => {
@@ -90,6 +96,7 @@ describe('resetDeviceData', () => {
 			[`${STORAGE_PREFIX}band`]: '1200',
 			[`${STORAGE_PREFIX}puzzle-rush-run`]: '{}',
 			[`${STORAGE_PREFIX}sound`]: '0',
+			[`${STORAGE_PREFIX}maia-game`]: '{}',
 			'lain:kunci': 'x'
 		});
 		const result = await resetDeviceData({ db: () => Promise.resolve(db), storage });
@@ -117,5 +124,21 @@ describe('resetDeviceData', () => {
 
 		expect(result.failed).toEqual(['progress', 'downloads']);
 		expect(storage.items.size).toBe(0);
+	});
+
+	it('cache model Maia tetap dihapus walau cache level gagal', async () => {
+		const db = await filledDb();
+		const deleted: string[] = [];
+		const caches = {
+			delete: (name: string) => {
+				if (name === BAND_CACHE_NAME) return Promise.reject(new Error('ditolak'));
+				deleted.push(name);
+				return Promise.resolve(true);
+			}
+		};
+		const result = await resetDeviceData({ db: () => Promise.resolve(db), caches, storage: null });
+
+		expect(result.failed).toEqual(['downloads']);
+		expect(deleted).toEqual([MODEL_CACHE_NAME]);
 	});
 });

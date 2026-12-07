@@ -1,10 +1,12 @@
-// Reset semua data aplikasi di perangkat: progres di IndexedDB, berkas level di Cache API, dan
-// kunci localStorage aplikasi. Precache service worker (halaman, katalog, pool rush) tidak
-// disentuh agar aplikasi tetap bisa dibuka offline. Sesudah reset, halaman perlu dimuat ulang:
+// Reset semua data aplikasi di perangkat: progres di IndexedDB, berkas level dan model Maia di
+// Cache API, dan kunci localStorage aplikasi (termasuk partai Maia yang sedang berjalan). Precache service worker (halaman, katalog, pool rush) tidak
+// disentuh agar aplikasi tetap bisa dibuka offline, begitu juga runtime onnxruntime (`ort-wasm`)
+// yang dikelola service worker. Sesudah reset, halaman perlu dimuat ulang:
 // beberapa modul menyimpan salinan data di memori (koneksi database, berkas band yang sudah
 // dimuat, status suara dan install).
 
 import { BAND_CACHE_NAME } from '#lib/data/bands.ts';
+import { MODEL_CACHE_NAME } from '#lib/maia/config.ts';
 import type { PuzzleDatabase } from './db.ts';
 
 /** Prefiks semua kunci localStorage aplikasi; kunci berprefiks ini ikut terhapus saat reset. */
@@ -16,7 +18,7 @@ export type ResetPart = 'progress' | 'downloads' | 'settings';
 export interface ResetOptions {
 	/** Database aplikasi; semua store-nya dikosongkan, skemanya tetap. */
 	db: () => Promise<PuzzleDatabase>;
-	/** Cache API perangkat; tanpa ini (mis. konteks tidak aman) tidak ada level tersimpan. */
+	/** Cache API perangkat; tanpa ini (mis. konteks tidak aman) tidak ada level atau model tersimpan. */
 	caches?: Pick<CacheStorage, 'delete'>;
 	/** localStorage perangkat, atau `null` bila tidak bisa diakses. */
 	storage: Pick<Storage, 'length' | 'key' | 'removeItem'> | null;
@@ -43,7 +45,13 @@ export async function resetDeviceData(options: ResetOptions): Promise<ResetResul
 
 	await attempt('progress', () => clearDatabase(options.db));
 	await attempt('downloads', async () => {
-		await options.caches?.delete(BAND_CACHE_NAME);
+		// Keduanya dicoba walau salah satu gagal; kegagalan mana pun menandai bagian ini gagal.
+		const results = await Promise.allSettled([
+			options.caches?.delete(BAND_CACHE_NAME),
+			options.caches?.delete(MODEL_CACHE_NAME)
+		]);
+		const rejected = results.find((result) => result.status === 'rejected');
+		if (rejected) throw rejected.reason;
 	});
 	await attempt('settings', () => {
 		if (options.storage) clearStorage(options.storage);

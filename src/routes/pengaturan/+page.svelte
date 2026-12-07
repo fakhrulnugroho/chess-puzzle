@@ -15,7 +15,7 @@
 
 	const PART_LABELS: Record<ResetPart, string> = {
 		progress: 'riwayat latihan dan Puzzle Rush',
-		downloads: 'level yang diunduh',
+		downloads: 'level dan engine Maia yang diunduh',
 		settings: 'pengaturan'
 	};
 
@@ -68,7 +68,8 @@
 			<ul class="list-disc ps-5 text-fg-muted">
 				<li>riwayat latihan, termasuk sesi yang sedang berjalan</li>
 				<li>riwayat Puzzle Rush, termasuk run yang sedang dimainkan</li>
-				<li>level yang diunduh untuk offline</li>
+				<li>partai melawan Maia yang sedang berjalan</li>
+				<li>level dan engine Maia yang diunduh untuk offline</li>
 				<li>level pilihan dan pengaturan suara</li>
 			</ul>
 		</div>
@@ -95,8 +96,8 @@
 >
 	<h2 id="reset-title" class="font-semibold">Hapus semua data?</h2>
 	<p id="reset-desc" class="mt-2 text-sm text-fg-muted">
-		Progres latihan, riwayat Puzzle Rush, dan level yang diunduh akan dihapus dari perangkat ini.
-		Data yang sudah dihapus tidak bisa dipulihkan.
+		Progres latihan, riwayat Puzzle Rush, partai Maia, serta level dan engine Maia yang diunduh akan
+		dihapus dari perangkat ini. Data yang sudah dihapus tidak bisa dipulihkan.
 	</p>
 	{#if failed.length > 0}
 		<p role="alert" class="mt-3 text-sm text-danger">
