@@ -100,16 +100,21 @@
 		if (!run || !current) return session;
 		return `${session} · Puzzle ${current.position} dari ${total}`;
 	});
-	/** Judul TopBar per fase; saat bermain berisi koleksi dan posisi puzzle. */
+	/** Koleksi dan band sesi, untuk eyebrow di luar layar bermain. */
+	const titleWithBand = $derived(ref ? `${title} · Band ${ref.band}` : title);
+	/**
+	 * Judul TopBar per fase; saat bermain berisi koleksi dan posisi puzzle. Band hanya disebut di
+	 * luar layar bermain: saat bermain, rating puzzle sudah tampil di bawah papan.
+	 */
 	const heading = $derived.by(() => {
 		if (phase.kind === 'conflict')
-			return { title: 'Ada latihan yang belum selesai', eyebrow: title };
-		if (phase.kind === 'finishing') return { title: 'Menyimpan hasil…', eyebrow: title };
+			return { title: 'Ada latihan yang belum selesai', eyebrow: titleWithBand };
+		if (phase.kind === 'finishing') return { title: 'Menyimpan hasil…', eyebrow: titleWithBand };
 		if (phase.kind === 'finished' && run) {
 			const ended = run.status === 'abandoned' ? 'dihentikan' : 'selesai';
 			return {
 				title: `Latihan sesi ${run.session_number} ${ended}`,
-				eyebrow: humanizeSlug(run.collection)
+				eyebrow: `${humanizeSlug(run.collection)} · Band ${run.band}`
 			};
 		}
 		return { title, eyebrow: caption };

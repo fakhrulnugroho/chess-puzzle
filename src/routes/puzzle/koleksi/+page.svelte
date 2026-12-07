@@ -1,7 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { ArrowLeft, Check, LoaderCircle, Play, RefreshCw } from '@lucide/svelte';
+	import {
+		ArrowLeft,
+		Check,
+		LoaderCircle,
+		Play,
+		RefreshCw,
+		SlidersHorizontal
+	} from '@lucide/svelte';
 	import { puzzleApi } from '#lib/api/client.ts';
 	import {
 		errorMessage,
@@ -10,7 +17,7 @@
 		type PracticeSessionInfo
 	} from '#lib/api/puzzle.ts';
 	import TopBar from '#lib/components/TopBar.svelte';
-	import { readBand } from '#lib/puzzle/band.ts';
+	import { bandLabel, readBand } from '#lib/puzzle/band.ts';
 	import {
 		blockIndexOf,
 		collectionProgress,
@@ -25,11 +32,14 @@
 	} from '#lib/puzzle/catalog.ts';
 	import { useShellChrome } from '#lib/shell.svelte.ts';
 
-	/** `collection`: koleksi tidak ada, user perlu memilih ulang; `request`: gagal memuat. */
-	type LoadError = { kind: 'collection' | 'request'; message: string };
+	/**
+	 * `collection`: koleksi tidak ada, user perlu memilih ulang; `band`: band belum dipilih atau
+	 * koleksinya tidak punya sesi di band itu, user perlu memilih band; `request`: gagal memuat.
+	 */
+	type LoadError = { kind: 'collection' | 'band' | 'request'; message: string };
 
 	const COLLECTION_NOT_FOUND = 'Koleksi tidak ditemukan. Pilih koleksi lain dari daftar.';
-	const NO_BAND = 'Pilih band rating dulu di halaman Puzzle.';
+	const NO_BAND = 'Pilih band rating dulu untuk melihat sesi koleksi ini.';
 
 	/** Band pilihan di halaman Puzzle; sesi yang ditampilkan milik band ini. */
 	const band = readBand();
@@ -77,16 +87,22 @@
 			return;
 		}
 		if (band === null) {
-			loadError = { kind: 'collection', message: NO_BAND };
+			loadError = { kind: 'band', message: NO_BAND };
 			return;
 		}
+		const chosen = band;
 		const controller = new AbortController();
 		puzzleApi
-			.getSessionCatalog(band, { signal: controller.signal })
-			.then((catalog) => {
+			.getSessionCatalog(chosen, { signal: controller.signal })
+			.then(async (catalog) => {
 				if (controller.signal.aborted) return;
-				located = locateCollection(catalog, target);
-				if (!located) loadError = { kind: 'collection', message: COLLECTION_NOT_FOUND };
+				const found = locateCollection(catalog, target);
+				if (found) {
+					located = found;
+					return;
+				}
+				const error = await notFoundError(target, chosen);
+				if (!controller.signal.aborted) loadError = error;
 			})
 			.catch((err: unknown) => {
 				if (controller.signal.aborted) return;
@@ -101,6 +117,19 @@
 		if (!chipRow || !(chip instanceof HTMLElement)) return;
 		chipRow.scrollLeft = chip.offsetLeft - (chipRow.clientWidth - chip.offsetWidth) / 2;
 	});
+
+	/** Galat koleksi yang tidak ada di band `chosen`: tidak ada sama sekali, atau hanya di band lain. */
+	async function notFoundError(target: CollectionRef, chosen: number): Promise<LoadError> {
+		const catalog = await puzzleApi.getCatalog();
+		const entry = catalog.bands.find((item) => item.band === chosen);
+		if (entry && catalog.collections.some((item) => item.collection === target.collection)) {
+			return {
+				kind: 'band',
+				message: `Koleksi ini tidak punya sesi di band ${bandLabel(entry)}. Pilih band lain.`
+			};
+		}
+		return { kind: 'collection', message: COLLECTION_NOT_FOUND };
+	}
 
 	/** Nilai query `?sesi=` untuk halaman latihan dan riwayat. */
 	function sessionParam(number: number) {
@@ -166,6 +195,14 @@
 				>
 					<ArrowLeft class="size-4" aria-hidden="true" />
 					<span>Pilih koleksi</span>
+				</a>
+			{:else if loadError.kind === 'band'}
+				<a
+					href={resolve('/puzzle/band')}
+					class="flex min-h-11 items-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg transition-opacity active:opacity-80"
+				>
+					<SlidersHorizontal class="size-4" aria-hidden="true" />
+					<span>Pilih band</span>
 				</a>
 			{:else}
 				<button

@@ -27,17 +27,19 @@ export default defineConfig({
 				// Base Vite dari SvelteKit relatif (`./`), sehingga sw.js didaftarkan relatif terhadap
 				// halaman dan 404 di rute bertingkat seperti /puzzle/latihan. Aplikasi selalu di root.
 				base: '/',
-				// Berkas koleksi terbesar di static/data hampir 2 MB, batas bawaan Workbox; beri ruang
-				// untuk rebuild data. Berkas yang melewatinya membuat build gagal, bukan dilewati diam-diam.
+				// Berkas data yang di-precache (rush.json) sekitar 1,3 MB; batas dinaikkan dari 2 MB
+				// bawaan Workbox untuk memberi ruang rebuild data. Berkas yang melewatinya membuat build
+				// gagal, bukan dilewati diam-diam.
 				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
 				generateSW: {
 					// Pola client/** default ditambah .ogg agar suara (static/sounds) ikut precache dan
 					// berbunyi saat offline. Pola prerendered/** tetap ditambahkan @vite-pwa/sveltekit.
-					// Data puzzle (static/data, dibuat `yarn build-data`) juga di-precache agar semua
-					// koleksi bisa dimainkan offline sejak aplikasi pertama dibuka.
+					// Dari data puzzle (static/data, dibuat `yarn build-data`) hanya berkas di akar folder
+					// yang di-precache: katalog dan pool Puzzle Rush. Berkas band (data/bands/) diunduh
+					// per band lalu disimpan sendiri di Cache API (src/lib/data/bands.ts).
 					globPatterns: [
 						'client/**/*.{js,css,ico,png,svg,webp,webmanifest,ogg}',
-						'client/data/**/*.json'
+						'client/data/*.json'
 					],
 					// Halaman prerender tidak berbeda per query (mis. /puzzle/latihan?sesi=…), jadi query
 					// diabaikan saat mencocokkan precache. Tanpa ini navigasinya jatuh ke fallback beranda.

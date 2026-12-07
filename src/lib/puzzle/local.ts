@@ -133,6 +133,26 @@ export function createLocalPuzzleApi(options: LocalPuzzleApiOptions) {
 			return buildSessionCatalog(catalog, file, stats);
 		},
 
+		/** Band katalog yang berkasnya sudah tersimpan di perangkat. */
+		storedBands: async (): Promise<Set<number>> => {
+			const catalog = await loadCatalog();
+			const stored = await Promise.all(catalog.bands.map((entry) => options.bands.has(entry)));
+			return new Set(catalog.bands.filter((_, index) => stored[index]).map((entry) => entry.band));
+		},
+
+		/**
+		 * Unduh berkas band `band` ke perangkat tanpa memuat katalog sesinya; tidak mengunduh ulang
+		 * bila sudah tersimpan. `DataNotFoundError` bila band itu tidak ada di katalog.
+		 */
+		downloadBand: async (band: number): Promise<void> => {
+			await loadBand(band);
+		},
+
+		/** Hapus berkas band `band` dari perangkat; band itu diunduh lagi saat dibuka. */
+		removeBand: async (band: number): Promise<void> => {
+			await options.bands.remove(entryOf(await loadCatalog(), band));
+		},
+
 		/** Satu sesi beserta puzzle-nya; `DataNotFoundError` bila koleksi, band, atau nomornya tidak ada. */
 		getSession: async (ref: PracticeSessionRef): Promise<PracticeSession> => {
 			const file = await loadBand(ref.band);

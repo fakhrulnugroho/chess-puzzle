@@ -92,12 +92,14 @@ function api(files: Record<string, unknown>, stats: SessionStats = STATS) {
 	const url = (path: string) => `${BASE}${path}`;
 	const bands = createBandStore({ fetch, url });
 	const prune = vi.spyOn(bands, 'prune');
+	const has = vi.spyOn(bands, 'has');
+	const remove = vi.spyOn(bands, 'remove');
 	const local = createLocalPuzzleApi({
 		files: createDataFiles({ fetch, url }),
 		bands,
 		getStats: () => Promise.resolve(stats)
 	});
-	return { fetch: fetch as unknown as ReturnType<typeof fakeFetch>, local, prune };
+	return { fetch: fetch as unknown as ReturnType<typeof fakeFetch>, local, prune, has, remove };
 }
 
 const FILES = { 'catalog.json': CATALOG, [BAND_FILE]: BAND };
@@ -208,6 +210,35 @@ describe('createLocalPuzzleApi', () => {
 			Promise.resolve(Response.json(input.endsWith('catalog.json') ? CATALOG : BAND))
 		);
 		await expect(local.getPuzzle(ref, 'p:a')).resolves.toEqual(PUZZLE_A);
+	});
+
+	it('storedBands hanya memuat band katalog yang tersimpan di perangkat', async () => {
+		const { local, has } = api(FILES);
+		has.mockImplementation((entry) => Promise.resolve(entry.band === 1400));
+
+		await expect(local.storedBands()).resolves.toEqual(new Set([1400]));
+		expect(has).toHaveBeenCalledTimes(CATALOG.bands.length);
+	});
+
+	it('downloadBand memuat berkas band sekali, dan menolak band yang tidak ada', async () => {
+		const { local, fetch } = api(FILES);
+
+		await local.downloadBand(1200);
+		await local.downloadBand(1200);
+		await local.getSessionCatalog(1200);
+		expect(fetch.mock.calls.filter(([input]) => input.endsWith(BAND_FILE))).toHaveLength(1);
+		await expect(local.downloadBand(1000)).rejects.toBeInstanceOf(DataNotFoundError);
+	});
+
+	it('removeBand menghapus berkas band dari perangkat lalu memuatnya ulang saat dibuka', async () => {
+		const { local, fetch, remove } = api(FILES);
+
+		await local.downloadBand(1200);
+		await local.removeBand(1200);
+		expect(remove).toHaveBeenCalledWith(CATALOG.bands[0]);
+		await local.getSessionCatalog(1200);
+		expect(fetch.mock.calls.filter(([input]) => input.endsWith(BAND_FILE))).toHaveLength(2);
+		await expect(local.removeBand(1000)).rejects.toBeInstanceOf(DataNotFoundError);
 	});
 
 	it('menolak katalog dengan versi data berbeda', async () => {

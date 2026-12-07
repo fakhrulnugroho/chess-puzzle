@@ -267,8 +267,8 @@
 		{#if progress && !error}
 			<p class="flex justify-between text-sm text-fg-muted">
 				<span>Langkah {Math.min(progress.done + 1, progress.total)} dari {progress.total}</span>
-				{#if session?.puzzle.difficulty}
-					<span>Kesulitan {session.puzzle.difficulty}/5</span>
+				{#if session?.puzzle.rating}
+					<span>Rating {session.puzzle.rating}</span>
 				{/if}
 			</p>
 		{/if}

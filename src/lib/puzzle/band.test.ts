@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BAND_KEY, bandLabel, parseBand, readBand, saveBand } from './band.ts';
+import {
+	BAND_KEY,
+	bandLabel,
+	bandName,
+	bandSummaries,
+	bandTier,
+	formatBytes,
+	parseBand,
+	readBand,
+	saveBand
+} from './band.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
 	const items = new Map(Object.entries(initial));
@@ -50,5 +60,64 @@ describe('band pilihan', () => {
 
 	it('label rentang band', () => {
 		expect(bandLabel({ rating_min: 1200, rating_max: 1399 })).toBe('1200–1399');
+	});
+});
+
+describe('nama dan ringkasan band', () => {
+	it.each([
+		[400, 'Pemula'],
+		[600, 'Pemula'],
+		[800, 'Dasar'],
+		[1199, 'Dasar'],
+		[1200, 'Menengah'],
+		[1600, 'Mahir'],
+		[2000, 'Lanjut'],
+		[2200, 'Lanjut'],
+		[2400, 'Master'],
+		[2800, 'Master']
+	])('bandTier(%d) = %s', (band, name) => {
+		expect(bandTier(band)).toBe(name);
+	});
+
+	it('bandName menggabungkan tingkat dan rentang', () => {
+		expect(bandName({ band: 1200, rating_min: 1200, rating_max: 1399 })).toBe(
+			'Menengah · 1200–1399'
+		);
+	});
+
+	it('bandSummaries menghitung koleksi per band, termasuk band tanpa koleksi', () => {
+		const band = (value: number) => ({
+			band: value,
+			rating_min: value,
+			rating_max: value + 199,
+			file: `bands/${value}.json`,
+			bytes: 1000,
+			total: 10
+		});
+		const entry = (value: number) => ({ band: value, sessions: 1, total: 10 });
+		const summaries = bandSummaries({
+			bands: [band(400), band(600), band(800)],
+			collections: [
+				{ collection: 'a', name: 'A', group: 'g', bands: [entry(400), entry(600)] },
+				{ collection: 'b', name: 'B', group: 'g', bands: [entry(400)] }
+			]
+		});
+		expect(summaries.map((item) => [item.band, item.collections])).toEqual([
+			[400, 2],
+			[600, 1],
+			[800, 0]
+		]);
+		expect(summaries[0]).toMatchObject({ file: 'bands/400.json', bytes: 1000 });
+	});
+
+	it.each([
+		[400, '1 KB'],
+		[63_027, '63 KB'],
+		[99_499, '99 KB'],
+		[100_000, '0,1 MB'],
+		[721_012, '0,7 MB'],
+		[1_323_274, '1,3 MB']
+	])('formatBytes(%d) = %s', (bytes, text) => {
+		expect(formatBytes(bytes)).toBe(text);
 	});
 });

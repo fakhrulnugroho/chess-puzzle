@@ -11,7 +11,7 @@ export function isRushMode(value: unknown): value is RushMode {
 	return typeof value === 'string' && (RUSH_MODE_IDS as readonly string[]).includes(value);
 }
 
-/** Puzzle dari pool rush: tanpa `alternatives` maupun `difficulty`, dengan rating dari pool. */
+/** Puzzle dari pool rush: tanpa `alternatives`, dengan rating dari pool. */
 export interface RushPuzzle extends Puzzle {
 	rating: number;
 }

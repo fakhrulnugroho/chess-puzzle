@@ -25,8 +25,6 @@ export interface Puzzle {
 	/** UCI; indeks genap = langkah pemain, ganjil = balasan lawan. */
 	moves: string[];
 	alternatives?: PuzzleVariation[];
-	/** 1–5, hanya pada sebagian koleksi. */
-	difficulty?: number;
 	/** Rating puzzle di Lichess. */
 	rating?: number;
 }

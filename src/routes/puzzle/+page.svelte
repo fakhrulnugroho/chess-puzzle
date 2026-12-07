@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import {
+		Check,
 		ChevronDown,
 		ChevronRight,
 		LoaderCircle,
@@ -19,7 +20,7 @@
 		type SessionGroupNode
 	} from '#lib/api/puzzle.ts';
 	import type { CatalogBand } from '#lib/puzzle/band-dataset.ts';
-	import { bandLabel, readBand, saveBand } from '#lib/puzzle/band.ts';
+	import { bandLabel, bandName, formatBytes, readBand } from '#lib/puzzle/band.ts';
 	import {
 		collectionProgress,
 		filterSessionCatalog,
@@ -28,8 +29,13 @@
 
 	/** Band di katalog; `null` selagi katalog dimuat. */
 	let bands = $state.raw<CatalogBand[] | null>(null);
-	/** Band yang dipilih; `null` bila belum dipilih atau pilihan lama tidak ada lagi di katalog. */
+	/**
+	 * Band yang dipilih di halaman band; `null` bila belum dipilih atau pilihan lama tidak ada lagi
+	 * di katalog.
+	 */
 	let band = $state<number | null>(readBand());
+	/** Berkas band pilihan tersimpan di perangkat; `null` selagi diperiksa. */
+	let bandStored = $state<boolean | null>(null);
 	let groups = $state.raw<SessionGroupNode[] | null>(null);
 	let source = $state.raw<DataSource | null>(null);
 	/** Daftar koleksi apa adanya dari katalog, untuk mencari nama koleksi run yang berjalan. */
@@ -39,10 +45,12 @@
 	let query = $state('');
 
 	const searching = $derived(query.trim() !== '');
+	const bandEntry = $derived(bands?.find((item) => item.band === band) ?? null);
 	const shown = $derived(groups ? filterSessionCatalog(groups, query) : null);
 
-	// Diambil di browser: $effect tidak berjalan saat prerender. `attempt` memicu muat ulang, dan
-	// mengganti band memuat katalog sesi band itu (berkasnya diunduh bila belum ada di perangkat).
+	// Diambil di browser: $effect tidak berjalan saat prerender. `attempt` memicu muat ulang. Berkas
+	// band pilihan diunduh bila belum ada di perangkat (mis. setelah data diperbarui), dan prosesnya
+	// ditampilkan sebagai unduhan.
 	$effect(() => {
 		void attempt;
 		const chosen = band;
@@ -50,6 +58,7 @@
 		const options = { signal: controller.signal };
 		error = null;
 		groups = null;
+		bandStored = null;
 		puzzleApi
 			.getCatalog()
 			.then(async (catalog) => {
@@ -61,10 +70,15 @@
 					band = null;
 					return;
 				}
+				const storedBefore = (await puzzleApi.storedBands()).has(chosen);
+				if (controller.signal.aborted) return;
+				bandStored = storedBefore;
 				const sessions = await puzzleApi.getSessionCatalog(chosen, options);
 				if (controller.signal.aborted) return;
 				collections = sessions.collections;
 				groups = groupSessionCatalog(sessions);
+				// Tanpa Cache API berkasnya hanya ada di memori, jadi statusnya diperiksa ulang.
+				if (!storedBefore) bandStored = (await puzzleApi.storedBands()).has(chosen);
 			})
 			.catch((err: unknown) => {
 				if (controller.signal.aborted) return;
@@ -72,14 +86,6 @@
 			});
 		return () => controller.abort();
 	});
-
-	function chooseBand(event: Event) {
-		const value = Number((event.currentTarget as HTMLSelectElement).value);
-		if (!Number.isInteger(value) || value === band) return;
-		saveBand(value);
-		query = '';
-		band = value;
-	}
 
 	const formatCount = (count: number) => count.toLocaleString('id-ID');
 
@@ -180,21 +186,34 @@
 	{/if}
 
 	{#if bands && bands.length > 0}
-		<label class="flex flex-col gap-1.5">
-			<span class="text-sm font-medium">Band rating</span>
-			<select
-				value={band ?? ''}
-				onchange={chooseBand}
-				class="min-h-11 w-full rounded-xl border border-border bg-surface-raised px-3 text-base outline-none focus:border-accent"
-			>
-				{#if band === null}
-					<option value="" disabled>Pilih band…</option>
+		<a
+			href={resolve('/puzzle/band')}
+			class="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3 transition-colors hover:bg-border/40 active:bg-border/60"
+		>
+			<span class="min-w-0 flex-1">
+				<span class="block text-xs font-medium text-fg-muted">Band rating</span>
+				{#if bandEntry}
+					<span class="block font-semibold">{bandName(bandEntry)}</span>
+					{#if bandStored}
+						<span class="flex items-center gap-1 text-xs text-fg-muted">
+							<Check class="size-3" aria-hidden="true" />
+							Tersimpan untuk offline
+						</span>
+					{:else if bandStored === false}
+						<span class="block text-xs text-fg-muted">Belum tersimpan di perangkat</span>
+					{/if}
+				{:else}
+					<span class="block font-semibold">Pilih band rating</span>
+					<span class="block text-xs text-fg-muted">
+						Sesi latihan dikelompokkan menurut rating puzzle.
+					</span>
 				{/if}
-				{#each bands as item (item.band)}
-					<option value={item.band}>{bandLabel(item)}</option>
-				{/each}
-			</select>
-		</label>
+			</span>
+			<span class="flex shrink-0 items-center gap-1 text-sm font-medium text-accent">
+				{bandEntry ? 'Ganti' : 'Pilih'}
+				<ChevronRight class="size-4" aria-hidden="true" />
+			</span>
+		</a>
 	{/if}
 
 	{#if error || !bands}
@@ -204,7 +223,13 @@
 	{:else if !groups || !shown}
 		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
 			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
-			<span>Memuat daftar sesi…</span>
+			<span>
+				{#if bandStored === false && bandEntry}
+					Mengunduh band {bandLabel(bandEntry)} ({formatBytes(bandEntry.bytes)})…
+				{:else}
+					Memuat daftar sesi…
+				{/if}
+			</span>
 		</p>
 	{:else if groups.length === 0}
 		<p class="text-fg-muted">Belum ada sesi latihan di band ini.</p>
