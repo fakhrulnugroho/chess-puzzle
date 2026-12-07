@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { ChevronDown, ChevronRight, LoaderCircle, RefreshCw, Search, Zap } from '@lucide/svelte';
+	import {
+		ChevronDown,
+		ChevronRight,
+		LoaderCircle,
+		RefreshCw,
+		Search,
+		X,
+		Zap
+	} from '@lucide/svelte';
 	import { puzzleApi } from '#lib/api/client.ts';
 	import ActiveRunCard from '#lib/components/ActiveRunCard.svelte';
 	import {
@@ -79,7 +87,7 @@
 	<li class="border-t border-border first:border-t-0">
 		<a
 			href="{resolve('/puzzle/koleksi')}?k={encodeURIComponent(formatCollectionRef(collection))}"
-			class="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-surface active:bg-surface"
+			class="flex min-h-14 items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-border/40 active:bg-border/60"
 		>
 			<span class="min-w-0">
 				<span class="block text-sm font-medium">{collection.name}</span>
@@ -105,21 +113,19 @@
 <section class="flex flex-col gap-6">
 	<div>
 		<h1 class="text-2xl font-bold tracking-tight">Puzzle</h1>
-		<p class="mt-1 text-fg-muted">Pilih koleksi, lalu pilih sesi bernomor di dalamnya.</p>
+		<p class="mt-1 text-fg-muted">Pilih koleksi, lalu pilih sesinya.</p>
 	</div>
 
 	<ActiveRunCard collectionName={runCollectionName} />
 
 	<a
 		href={resolve('/puzzle/rush')}
-		class="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3 transition-colors hover:bg-surface active:bg-surface"
+		class="flex min-h-16 items-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3 transition-colors hover:bg-border/40 active:bg-border/60"
 	>
 		<Zap class="size-5 shrink-0 text-accent" aria-hidden="true" />
 		<span class="min-w-0 flex-1">
 			<span class="block font-semibold">Puzzle Rush</span>
-			<span class="block text-sm text-fg-muted">
-				Pecahkan sebanyak mungkin sebelum waktu habis atau salah tiga kali.
-			</span>
+			<span class="block text-sm text-fg-muted"> Puzzle beruntun dengan waktu terbatas. </span>
 		</span>
 		<ChevronRight class="size-5 shrink-0 text-fg-muted" aria-hidden="true" />
 	</a>
@@ -147,21 +153,34 @@
 	{:else if providers.length === 0}
 		<p class="text-fg-muted">Belum ada sesi latihan yang tersedia.</p>
 	{:else}
-		<label class="relative block">
-			<span class="sr-only">Cari koleksi</span>
-			<Search
-				class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
-				aria-hidden="true"
-			/>
-			<input
-				bind:value={query}
-				type="search"
-				placeholder="Cari koleksi…"
-				autocomplete="off"
-				spellcheck="false"
-				class="min-h-11 w-full rounded-xl border border-border bg-surface-raised ps-9 pe-3 text-base outline-none focus:border-accent"
-			/>
-		</label>
+		<!-- Tombol hapus bawaan WebKit disembunyikan: warnanya tidak ikut token dan targetnya terlalu kecil. -->
+		<div class="relative">
+			<label class="block">
+				<span class="sr-only">Cari koleksi</span>
+				<Search
+					class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-fg-muted"
+					aria-hidden="true"
+				/>
+				<input
+					bind:value={query}
+					type="search"
+					placeholder="Cari koleksi…"
+					autocomplete="off"
+					spellcheck="false"
+					class="min-h-11 w-full rounded-xl border border-border bg-surface-raised ps-9 pe-11 text-base outline-none focus:border-accent [&::-webkit-search-cancel-button]:appearance-none"
+				/>
+			</label>
+			{#if query !== ''}
+				<button
+					type="button"
+					onclick={() => (query = '')}
+					aria-label="Hapus pencarian"
+					class="absolute end-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-xl text-fg-muted transition-colors hover:text-fg"
+				>
+					<X class="size-4" aria-hidden="true" />
+				</button>
+			{/if}
+		</div>
 
 		{#if shown.length === 0}
 			<p class="text-fg-muted" aria-live="polite">
@@ -171,13 +190,18 @@
 
 		<div class="flex flex-col gap-8">
 			{#each shown as provider (provider.slug)}
-				<div class="flex flex-col gap-3">
-					<h2 class="text-lg font-bold tracking-tight">{provider.name}</h2>
+				<!-- Nama provider baru berguna bila provider lebih dari satu; sumbernya tetap ada di footer. -->
+				<div class="flex flex-col gap-3" role="group" aria-label={provider.name}>
+					{#if providers.length > 1}
+						<h2 class="text-lg font-bold tracking-tight">{provider.name}</h2>
+					{/if}
 					{#each provider.groups as group (group.path)}
 						<!-- Tanpa overflow-hidden agar header grup bisa sticky saat daftar koleksinya digulir. -->
-						<!-- Saat mencari, semua grup yang cocok dibuka agar hasilnya langsung terlihat. -->
+						<!-- Saat mencari, semua grup yang cocok dibuka agar hasilnya langsung terlihat. Grup
+							 dengan latihan berjalan tidak dibuka otomatis: kartu di atas sudah memberi jalan
+							 lanjut, dan daftar panjangnya akan mengubur grup lain. -->
 						<details
-							open={group.active || searching}
+							open={searching}
 							class="group/section rounded-xl border border-border bg-surface-raised"
 						>
 							<summary
