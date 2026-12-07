@@ -2,10 +2,26 @@
 // puzzle sekarang dimainkan.
 
 import type { RequestOptions } from '#lib/api/http.ts';
+import type { PracticeRun } from '#lib/api/practice.ts';
 import type { Puzzle } from '#lib/api/puzzle.ts';
 
 /** Isi puzzle `id`, atau `null` bila puzzle itu tidak ada lagi. */
 export type FetchPuzzle = (id: string, options?: RequestOptions) => Promise<Puzzle | null>;
+
+/**
+ * Sumber isi puzzle sebuah run: salinan yang tersimpan di run bila ada, selain itu `fallback`
+ * (berkas band), untuk run yang dimulai sebelum salinan itu disimpan.
+ */
+export function runPuzzleSource(
+	run: Pick<PracticeRun, 'puzzles'>,
+	fallback: FetchPuzzle
+): FetchPuzzle {
+	const contents = new Map(run.puzzles.map((puzzle) => [puzzle.puzzle_id, puzzle.content]));
+	return (id, options) => {
+		const content = contents.get(id);
+		return content ? Promise.resolve({ id, ...content }) : fallback(id, options);
+	};
+}
 
 export class PuzzleLoader {
 	readonly #fetch: FetchPuzzle;

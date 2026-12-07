@@ -3,6 +3,7 @@ import type { AnswerPuzzleRequest, PracticeRunPuzzle } from '#lib/api/practice.t
 import type { StoredPracticeRun } from '#lib/storage/db.ts';
 import {
 	buildHistory,
+	runCurrentPuzzles,
 	invalidResultReason,
 	newestFirst,
 	samePuzzleSet,
@@ -231,9 +232,22 @@ describe('buildHistory', () => {
 
 	it('tanpa run', () => {
 		const history = buildHistory(REF, CURRENT, []);
+		expect(history.current_from).toBe('session');
 		expect(history.runs).toEqual([]);
 		expect(history.trend).toEqual([]);
 		expect(history.puzzles.map((item) => item.results)).toEqual([[], [], []]);
+	});
+});
+
+describe('runCurrentPuzzles', () => {
+	it('daftar puzzle run diurutkan menurut posisi', () => {
+		const stored = run(1, {
+			puzzles: [puzzle(2, { puzzle_id: 'p:b', set: 'y' }), puzzle(1, { puzzle_id: 'p:a' })]
+		});
+		expect(runCurrentPuzzles(stored)).toEqual([
+			{ id: 'p:a', set: 's' },
+			{ id: 'p:b', set: 'y' }
+		]);
 	});
 });
 

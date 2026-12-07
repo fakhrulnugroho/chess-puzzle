@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '#lib/api/http.ts';
+import type { PracticeRunPuzzle } from '#lib/api/practice.ts';
 import type { Puzzle } from '#lib/api/puzzle.ts';
-import { PuzzleLoader, type FetchPuzzle } from './loader';
+import { PuzzleLoader, runPuzzleSource, type FetchPuzzle } from './loader';
 
 const PUZZLE: Puzzle = { id: 'lichess:a', fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] };
 
@@ -39,5 +40,37 @@ describe('PuzzleLoader', () => {
 		loader.prefetch('lichess:a');
 		loader.dispose();
 		expect(fetchPuzzle.mock.calls[0][1]?.signal?.aborted).toBe(true);
+	});
+});
+
+describe('runPuzzleSource', () => {
+	function runPuzzle(puzzleId: string, content?: PracticeRunPuzzle['content']): PracticeRunPuzzle {
+		return {
+			position: 1,
+			puzzle_id: puzzleId,
+			set: 's',
+			status: 'pending',
+			first_try: null,
+			wrong_moves: 0,
+			duration_ms: null,
+			answered_at: null,
+			content
+		};
+	}
+
+	it('memakai salinan isi puzzle di run tanpa memanggil fallback', async () => {
+		const fallback = vi.fn<FetchPuzzle>();
+		const content = { ...PUZZLE, rating: 1300, alternatives: [{ ply: 0, moves: ['a1a3'] }] };
+		const source = runPuzzleSource({ puzzles: [runPuzzle('lichess:a', content)] }, fallback);
+		await expect(source('lichess:a')).resolves.toEqual({ ...content, id: 'lichess:a' });
+		expect(fallback).not.toHaveBeenCalled();
+	});
+
+	it('puzzle tanpa salinan diambil lewat fallback', async () => {
+		const fallback = vi.fn<FetchPuzzle>().mockResolvedValue(PUZZLE);
+		const source = runPuzzleSource({ puzzles: [runPuzzle('lichess:a')] }, fallback);
+		const signal = new AbortController().signal;
+		await expect(source('lichess:a', { signal })).resolves.toBe(PUZZLE);
+		expect(fallback).toHaveBeenCalledWith('lichess:a', { signal });
 	});
 });

@@ -7,14 +7,16 @@ import type {
 	AnswerPuzzleResponse,
 	PracticeHistory,
 	PracticeRun,
-	PracticeRunPuzzle
+	PracticeRunPuzzle,
+	RunPuzzleContent
 } from '#lib/api/practice.ts';
-import type { PracticeSession, PracticeSessionRef } from '#lib/api/puzzle.ts';
+import type { PracticeSession, PracticeSessionRef, Puzzle } from '#lib/api/puzzle.ts';
 import type { NewPracticeRun, PuzzleDatabase, StoredPracticeRun } from '#lib/storage/db.ts';
 import {
 	buildHistory,
 	invalidResultReason,
 	newestFirst,
+	runCurrentPuzzles,
 	sameResult,
 	sessionStats,
 	summarize,
@@ -71,6 +73,14 @@ export interface LocalPracticeApiOptions {
 	now?: () => Date;
 }
 
+/** Salinan isi puzzle untuk run, tanpa field kosong. */
+function contentOf(puzzle: Puzzle): RunPuzzleContent {
+	const content: RunPuzzleContent = { fen: puzzle.fen, moves: puzzle.moves };
+	if (puzzle.alternatives?.length) content.alternatives = puzzle.alternatives;
+	if (puzzle.rating) content.rating = puzzle.rating;
+	return content;
+}
+
 function withSummary(run: StoredPracticeRun): PracticeRun {
 	return { ...run, summary: summarize(run.puzzles) };
 }
@@ -118,8 +128,9 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 
 	return {
 		/**
-		 * Mulai run baru dari isi sesi saat ini. `RunActiveError` bila masih ada run berjalan;
-		 * pemeriksaan dan penyimpanannya satu transaksi, jadi aman walau aplikasi terbuka di dua tab.
+		 * Mulai run baru dari isi sesi saat ini; isi tiap puzzle ikut disalin ke run, jadi run bisa
+		 * dilanjutkan tanpa berkas band. `RunActiveError` bila masih ada run berjalan; pemeriksaan
+		 * dan penyimpanannya satu transaksi, jadi aman walau aplikasi terbuka di dua tab.
 		 */
 		start: async (ref: PracticeSessionRef): Promise<PracticeRun> => {
 			const session = await options.getSession(ref);
@@ -138,7 +149,8 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 					first_try: null,
 					wrong_moves: 0,
 					duration_ms: null,
-					answered_at: null
+					answered_at: null,
+					content: contentOf(puzzle)
 				}))
 			};
 			const db = await options.db();
@@ -217,17 +229,29 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 			return withSummary(run);
 		},
 
-		/** Matriks hasil per puzzle per run beserta trend; menolak bila sesinya tidak ada. */
+		/**
+		 * Matriks hasil per puzzle per run beserta trend. Bila isi sesi tidak bisa dimuat (berkas
+		 * band tidak ada di perangkat saat offline, atau sesinya tidak ada lagi) tetapi sesi itu punya
+		 * run, daftar puzzle diambil dari run terbaru. Tanpa run, galat pemuatan sesi diteruskan.
+		 */
 		getHistory: async (ref: PracticeSessionRef): Promise<PracticeHistory> => {
-			const session = await options.getSession(ref);
 			const db = await options.db();
-			const runs = await db.getAllFromIndex('practice_band_runs', 'session', [
-				session.collection,
-				session.band,
-				session.number
-			]);
+			const runs = newestFirst(
+				await db.getAllFromIndex('practice_band_runs', 'session', [
+					ref.collection,
+					ref.band,
+					ref.number
+				])
+			);
+			let session: PracticeSession;
+			try {
+				session = await options.getSession(ref);
+			} catch (error) {
+				if (runs.length === 0) throw error;
+				return buildHistory(ref, runCurrentPuzzles(runs[0]), runs, 'run');
+			}
 			const current = session.puzzles.map((puzzle) => ({ id: puzzle.id, set: puzzle.set }));
-			return buildHistory(ref, current, newestFirst(runs));
+			return buildHistory(ref, current, runs);
 		},
 
 		/** Status latihan semua sesi untuk katalog. */

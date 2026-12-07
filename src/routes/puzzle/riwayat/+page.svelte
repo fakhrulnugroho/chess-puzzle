@@ -245,6 +245,12 @@
 				<span>{running ? 'Lanjutkan latihan yang berjalan' : 'Latih lagi'}</span>
 			</a>
 		{/if}
+		{#if history.current_from === 'run'}
+			<p class="text-sm text-fg-muted">
+				Isi sesi saat ini tidak tersedia di perangkat, jadi daftar puzzle dan tanda "Isi sesi
+				berubah" mengikuti latihan terakhir.
+			</p>
+		{/if}
 
 		<div class="flex flex-col gap-3">
 			<h2 class="text-lg font-semibold">Latihan ({runs.length})</h2>

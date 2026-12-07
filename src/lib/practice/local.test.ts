@@ -19,11 +19,15 @@ const OTHER: PracticeSessionRef = { ...REF, number: 2 };
 const OTHER_BAND: PracticeSessionRef = { ...REF, band: 1400 };
 
 const PUZZLE = { fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] };
+const ALTERNATIVE = { ply: 0, moves: ['a1a3'] };
 
 /** Isi sesi yang bisa diganti di tengah test, mis. setelah dataset dibangun ulang. */
 let sessions: Record<number, string[]> = {};
+/** Galat pemuatan sesi, mis. berkas band tidak bisa diunduh saat offline. */
+let sessionFailure: Error | null = null;
 
 function getSession(ref: PracticeSessionRef): Promise<PracticeSession> {
+	if (sessionFailure) return Promise.reject(sessionFailure);
 	const ids = ref.collection === 'c' ? sessions[ref.number] : undefined;
 	if (!ids) return Promise.reject(new DataNotFoundError('tidak ada'));
 	return Promise.resolve({
@@ -31,7 +35,11 @@ function getSession(ref: PracticeSessionRef): Promise<PracticeSession> {
 		band: ref.band,
 		number: ref.number,
 		session_count: 2,
-		puzzles: ids.map((id) => ({ ...PUZZLE, id, set: 's' }))
+		puzzles: ids.map((id) =>
+			id === 'p:b'
+				? { ...PUZZLE, id, set: 's', rating: 1250, alternatives: [ALTERNATIVE] }
+				: { ...PUZZLE, id, set: 's' }
+		)
 	});
 }
 
@@ -53,6 +61,7 @@ let counter = 0;
 
 function setup() {
 	sessions = { 1: ['p:a', 'p:b'], 2: ['p:c'] };
+	sessionFailure = null;
 	const name = `test-${++counter}`;
 	let minute = 0;
 	let connection: Promise<PuzzleDatabase> | undefined;
@@ -96,9 +105,14 @@ describe('createLocalPracticeApi', () => {
 				first_try: null,
 				wrong_moves: 0,
 				duration_ms: null,
-				answered_at: null
+				answered_at: null,
+				content: PUZZLE
 			},
-			expect.objectContaining({ position: 2, puzzle_id: 'p:b' })
+			expect.objectContaining({
+				position: 2,
+				puzzle_id: 'p:b',
+				content: { ...PUZZLE, rating: 1250, alternatives: [ALTERNATIVE] }
+			})
 		]);
 		await expect(api.getActive()).resolves.toEqual(run);
 		await expect(api.get(run.id)).resolves.toEqual(run);
@@ -204,7 +218,40 @@ describe('createLocalPracticeApi', () => {
 			null
 		]);
 		expect(history.trend.map((point) => point.run_id)).toEqual([fresh.id]);
+		expect(history.current_from).toBe('session');
 		await expect(api.getHistory({ ...REF, number: 9 })).rejects.toBeInstanceOf(DataNotFoundError);
+	});
+
+	it('getHistory memakai run terbaru bila isi sesi tidak bisa dimuat', async () => {
+		const { api } = setup();
+		const old = await api.start(REF);
+		await api.abandon(old.id);
+		sessions[1] = ['p:b', 'p:z', 'p:a'];
+		const fresh = await api.start(REF);
+		await api.answer(fresh.id, 1, SOLVED);
+
+		// Berkas band tidak bisa diunduh (offline).
+		sessionFailure = new TypeError('Failed to fetch');
+		const offline = await api.getHistory(REF);
+		expect(offline.current_from).toBe('run');
+		expect(offline.puzzles.map((p) => p.puzzle_id)).toEqual(['p:b', 'p:z', 'p:a']);
+		expect(offline.runs.map((run) => [run.id, run.hash_matches_current])).toEqual([
+			[fresh.id, true],
+			[old.id, false]
+		]);
+		expect(offline.puzzles[0].results[0]).toMatchObject({ status: 'solved' });
+
+		// Sesi tidak ada lagi di dataset, tetapi run-nya masih ada.
+		sessionFailure = null;
+		sessions = {};
+		await expect(api.getHistory(REF)).resolves.toMatchObject({ current_from: 'run' });
+	});
+
+	it('getHistory tanpa run meneruskan galat pemuatan sesi', async () => {
+		const { api } = setup();
+		const failure = new TypeError('Failed to fetch');
+		sessionFailure = failure;
+		await expect(api.getHistory(REF)).rejects.toBe(failure);
 	});
 
 	it('getStats dan data tetap ada setelah database dibuka ulang', async () => {

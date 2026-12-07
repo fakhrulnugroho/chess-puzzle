@@ -1,8 +1,13 @@
 // Tipe run latihan, mengikuti kontrak api/docs/practice-api.md. Run kini disimpan di perangkat
 // (`#lib/practice/local.ts`), tetapi bentuknya dipertahankan sama dengan respons api.
 
+import type { Puzzle } from './puzzle.ts';
+
 export type PracticeRunStatus = 'running' | 'completed' | 'abandoned';
 export type PracticePuzzleStatus = 'pending' | 'solved' | 'skipped';
+
+/** Isi puzzle yang disalin ke run saat run dimulai, agar run bisa dimainkan tanpa berkas band. */
+export type RunPuzzleContent = Pick<Puzzle, 'fen' | 'moves' | 'alternatives' | 'rating'>;
 
 export interface PracticeRunPuzzle {
 	/** Urutan main, mulai dari 1; kunci puzzle di dalam run. */
@@ -14,6 +19,11 @@ export interface PracticeRunPuzzle {
 	wrong_moves: number;
 	duration_ms: number | null;
 	answered_at: string | null;
+	/**
+	 * Salinan isi puzzle saat run dimulai. Tidak ada pada run yang dimulai sebelum salinan ini
+	 * disimpan; puzzle run itu dibaca dari berkas band.
+	 */
+	content?: RunPuzzleContent;
 }
 
 export interface PracticeRunSummary {
@@ -105,6 +115,11 @@ export interface PracticeHistory {
 	puzzles: HistoryPuzzle[];
 	/** Run `completed` dengan hash cocok, terlama dulu. */
 	trend: TrendPoint[];
+	/**
+	 * Asal daftar `puzzles`: `session` dari isi sesi saat ini, `run` dari run terbaru bila isi sesi
+	 * tidak tersedia (berkas band tidak ada di perangkat saat offline, atau sesinya tidak ada lagi).
+	 */
+	current_from: 'session' | 'run';
 }
 
 /** Sesi asal sebuah run, untuk dibandingkan atau dijadikan `?sesi=`. */

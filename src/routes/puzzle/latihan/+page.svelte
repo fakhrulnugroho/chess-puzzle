@@ -40,7 +40,7 @@
 		nextPending,
 		runProgress
 	} from '#lib/practice/flow.ts';
-	import { PuzzleLoader } from '#lib/practice/loader.ts';
+	import { PuzzleLoader, runPuzzleSource } from '#lib/practice/loader.ts';
 	import { ResultConflictError, RunActiveError, RunNotRunningError } from '#lib/practice/local.ts';
 	import { DataNotFoundError } from '#lib/puzzle/local.ts';
 	import PuzzlePlayer from '#lib/components/PuzzlePlayer.svelte';
@@ -280,7 +280,7 @@
 		run = started;
 		summary = started.summary;
 		answered.clear();
-		loader = new PuzzleLoader((id) => puzzleApi.getPuzzle(started, id));
+		loader = new PuzzleLoader(runPuzzleSource(started, (id) => puzzleApi.getPuzzle(started, id)));
 		writer = { chain: Promise.resolve(), disposed: false };
 
 		if (started.status !== 'running') {

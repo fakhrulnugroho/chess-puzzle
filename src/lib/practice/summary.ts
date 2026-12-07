@@ -116,15 +116,24 @@ export interface CurrentPuzzle {
 	set: string;
 }
 
+/** Daftar puzzle sebuah run dalam urutan main, pengganti isi sesi saat isi sesi tidak tersedia. */
+export function runCurrentPuzzles(run: Pick<StoredPracticeRun, 'puzzles'>): CurrentPuzzle[] {
+	return [...run.puzzles]
+		.sort((a, b) => a.position - b.position)
+		.map((puzzle) => ({ id: puzzle.puzzle_id, set: puzzle.set }));
+}
+
 /**
  * Riwayat satu sesi: hasil tiap run dicocokkan ke puzzle sesi saat ini lewat id, sehingga puzzle
  * yang pindah posisi tetap membawa riwayatnya. `runs` harus terbaru dulu. Trend hanya memuat run
- * `completed` yang isinya sama dengan sesi saat ini, terlama dulu.
+ * `completed` yang isinya sama dengan sesi saat ini, terlama dulu. `currentFrom` mencatat asal
+ * `current` (lihat `PracticeHistory.current_from`).
  */
 export function buildHistory(
 	ref: PracticeSessionRef,
 	current: readonly CurrentPuzzle[],
-	runs: readonly StoredPracticeRun[]
+	runs: readonly StoredPracticeRun[],
+	currentFrom: PracticeHistory['current_from'] = 'session'
 ): PracticeHistory {
 	const currentIds = current.map((puzzle) => puzzle.id);
 	const summarized = runs.map((run) => ({
@@ -183,7 +192,8 @@ export function buildHistory(
 		session_number: ref.number,
 		runs: historyRuns,
 		puzzles,
-		trend
+		trend,
+		current_from: currentFrom
 	};
 }
 
