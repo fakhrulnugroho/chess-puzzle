@@ -3,7 +3,7 @@
 // konsisten: bucket tidak bersambung, isi tidak sesuai manifest, id ganda, atau tangga tidak sah.
 
 import { RUSH_MODE_IDS, isRushMode, type RushMode, type RushPuzzle } from '#lib/api/puzzle-rush.ts';
-import { DATASET_VERSION } from '#lib/puzzle/dataset.ts';
+import { DATASET_VERSION } from '#lib/puzzle/band-dataset.ts';
 
 /** Path berkas pool, relatif terhadap `static/data/`. */
 export const RUSH_POOL_PATH = 'rush.json';

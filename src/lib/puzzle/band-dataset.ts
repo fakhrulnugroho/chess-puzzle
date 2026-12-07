@@ -1,19 +1,19 @@
-// Format data puzzle per band rating di `static/data/` (versi 3): katalog yang di-precache dan satu
-// berkas per band yang diunduh saat dibutuhkan. Penyusunnya, `buildBandDataset`, dipanggil skrip
-// build lewat `src/lib/build/pipeline.ts`; fungsinya murni dan menolak data yang tidak konsisten,
-// jadi kesalahan pemilih puzzle tertangkap sebelum berkas ditulis.
-//
-// Aplikasi masih membaca format versi 2 (`dataset.ts`) sampai pemuatnya diganti; selama itu
-// katalog versi ini ditolak pemuat dengan galat versi, sedangkan pool Puzzle Rush tetap versi 2.
+// Format data puzzle per band rating di `static/data/`: katalog yang di-precache dan satu berkas
+// per band yang diunduh saat dibutuhkan. Penyusunnya, `buildBandDataset`, dipanggil skrip build
+// lewat `src/lib/build/pipeline.ts`; fungsinya murni dan menolak data yang tidak konsisten, jadi
+// kesalahan pemilih puzzle tertangkap sebelum berkas ditulis.
 
 import type { DataSource, PuzzleGroup, SessionPuzzle } from '#lib/api/puzzle.ts';
 import type { RatingRange } from '#lib/rush/pool.ts';
 
-/** Versi format katalog dan berkas band; naikkan bila bentuknya berubah. */
-export const BAND_DATASET_VERSION = 3;
+/**
+ * Versi format semua berkas `static/data/` (katalog, berkas band, dan pool Puzzle Rush); naikkan
+ * bila bentuk salah satunya berubah.
+ */
+export const DATASET_VERSION = 3;
 
 /** Path berkas katalog, relatif terhadap `static/data/`. */
-export const BAND_CATALOG_PATH = 'catalog.json';
+export const CATALOG_PATH = 'catalog.json';
 
 /**
  * Path berkas sebuah band. `hash` diambil dari isi berkas, jadi berkas dengan isi lain selalu
@@ -236,7 +236,7 @@ export function buildBandDataset(input: BandDatasetInput): BandDataset {
 	}
 
 	const catalog: BandCatalogFile = {
-		version: BAND_DATASET_VERSION,
+		version: DATASET_VERSION,
 		source: input.source,
 		groups: input.groups,
 		bands: [],
@@ -246,7 +246,7 @@ export function buildBandDataset(input: BandDatasetInput): BandDataset {
 	for (const [band, rating] of [...ranges].sort(([a], [b]) => a - b)) {
 		const list = byBand.get(band);
 		if (!list) continue;
-		const file: BandFile = { version: BAND_DATASET_VERSION, band, collections: list };
+		const file: BandFile = { version: DATASET_VERSION, band, collections: list };
 		const text = serialize(file);
 		const path = bandFilePath(band, input.hash(text));
 		files.push({ path, text });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DATASET_VERSION, type CatalogFile, type CollectionFile } from './dataset.ts';
+import { DATASET_VERSION } from './band-dataset.ts';
+import type { CatalogFile, CollectionFile } from './dataset.ts';
 import { buildSessionCatalog, createLocalPuzzleApi, DataNotFoundError } from './local.ts';
 import { EMPTY_STATS, type SessionStats } from '#lib/practice/summary.ts';
 import { createDataFiles } from '#lib/data/files.ts';

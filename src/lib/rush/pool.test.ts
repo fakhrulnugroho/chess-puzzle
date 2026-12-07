@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RushPuzzle } from '#lib/api/puzzle-rush.ts';
 import { buildRushPool, type RawRushManifest } from './pool';
-import { DATASET_VERSION } from '#lib/puzzle/dataset.ts';
+import { DATASET_VERSION } from '#lib/puzzle/band-dataset.ts';
 
 const puzzle = (id: string, rating: number): RushPuzzle => ({
 	id,

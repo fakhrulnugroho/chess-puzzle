@@ -1,12 +1,8 @@
-// Format data puzzle versi 2 (satu berkas sesi per koleksi), yang masih dibaca aplikasi lewat
-// `local.ts`. `yarn build-data` kini menulis format per band (`band-dataset.ts`, versi 3); modul ini
-// dihapus begitu pemuat aplikasi membaca format itu. `DATASET_VERSION` masih dipakai pool Puzzle
-// Rush, jadi `rush.json` tetap versi 2 sampai saat itu.
+// Format data puzzle lama (satu berkas sesi per koleksi), yang masih dibaca `local.ts`. `yarn
+// build-data` kini menulis format per band (`band-dataset.ts`); modul ini dihapus begitu pemuat
+// aplikasi membaca format itu.
 
 import type { DataSource, PuzzleGroup, SessionPuzzle } from '#lib/api/puzzle.ts';
-
-/** Versi format berkas yang dibaca aplikasi; naikkan bila bentuknya berubah. */
-export const DATASET_VERSION = 2;
 
 /** Path berkas katalog, relatif terhadap `static/data/`. */
 export const CATALOG_PATH = 'catalog.json';
@@ -33,7 +29,7 @@ export interface CatalogCollection {
 	sessions: CatalogSession[];
 }
 
-/** `static/data/catalog.json` versi 2. */
+/** `static/data/catalog.json` format lama. */
 export interface CatalogFile {
 	version: number;
 	source: DataSource;

@@ -19,7 +19,7 @@ import { createRowParser, RowError } from '../src/lib/build/row.ts';
 import { createBuilder, createStockBuilder, type StockBuilder } from '../src/lib/build/pipeline.ts';
 import { readLineBatches, verifySha256 } from '../src/lib/build/dump.ts';
 import { formatReport, formatStockReport } from '../src/lib/build/report.ts';
-import { BAND_CATALOG_PATH, serialize } from '../src/lib/puzzle/band-dataset.ts';
+import { CATALOG_PATH, serialize } from '../src/lib/puzzle/band-dataset.ts';
 import { RUSH_POOL_PATH } from '../src/lib/rush/pool.ts';
 import { config } from './dataset.config.ts';
 
@@ -49,7 +49,7 @@ if (
 	!reportOnly &&
 	existsSync(outDir) &&
 	readdirSync(outDir).length > 0 &&
-	!existsSync(join(outDir, BAND_CATALOG_PATH))
+	!existsSync(join(outDir, CATALOG_PATH))
 ) {
 	throw new Error(`${outDir} tidak kosong dan bukan hasil build-data; tidak ditimpa`);
 }
@@ -100,7 +100,7 @@ function write(path: string, text: string) {
 }
 
 rmSync(outDir, { recursive: true, force: true });
-write(BAND_CATALOG_PATH, serialize(result.dataset.catalog));
+write(CATALOG_PATH, serialize(result.dataset.catalog));
 for (const file of result.dataset.files) write(file.path, file.text);
 write(RUSH_POOL_PATH, serialize(result.rush));
 

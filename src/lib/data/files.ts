@@ -2,7 +2,7 @@
 // selama aplikasi terbuka, jadi tiap berkas diambil sekali lalu disimpan di memori; dipakai bersama
 // oleh katalog latihan dan pool Puzzle Rush.
 
-import { DATASET_VERSION } from '#lib/puzzle/dataset.ts';
+import { DATASET_VERSION } from '#lib/puzzle/band-dataset.ts';
 
 /** Sesi, berkas data, atau isi lain yang diminta tidak ada. */
 export class DataNotFoundError extends Error {
