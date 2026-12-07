@@ -43,7 +43,10 @@ const config: DatasetConfig = {
 			ignore: { generic: ['Kings_Pawn_Game'], rare: [] },
 			groups: []
 		},
-		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perBand: 1 },
+		middlegame: {
+			group: 'middlegame',
+			list: [{ slug: 'middlegame', name: 'Middlegame', perBand: 1, themes: 'rest' }]
+		},
 		endgames: {
 			group: 'endgame',
 			list: [
@@ -168,9 +171,27 @@ describe('createStockBuilder', () => {
 
 	it('memasukkan middlegame dan endgame ke koleksinya dalam urutan konfigurasi', () => {
 		expect(result.phases).toEqual([
-			{ slug: 'middlegame', group: 'middlegame', counts: [1, 1], total: 2 },
-			{ slug: 'rook-endgame', group: 'endgame', counts: [0, 1], total: 1 },
-			{ slug: 'mixed-endgame', group: 'endgame', counts: [1, 0], total: 1 }
+			{
+				slug: 'middlegame',
+				group: 'middlegame',
+				counts: [1, 1],
+				total: 2,
+				merged: [false, false]
+			},
+			{
+				slug: 'rook-endgame',
+				group: 'endgame',
+				counts: [0, 1],
+				total: 1,
+				merged: [false, false]
+			},
+			{
+				slug: 'mixed-endgame',
+				group: 'endgame',
+				counts: [1, 0],
+				total: 1,
+				merged: [false, false]
+			}
 		]);
 	});
 
@@ -192,5 +213,35 @@ describe('formatStockReport', () => {
 		expect(text).toMatch(/1\s+sicilian-defense\s+2\s+2\s+4/);
 		expect(text).toMatch(/french-defense\s+1\s+0\s+French_Defense/);
 		expect(text).toMatch(/mixed-endgame\s+1\s+0\s+1/);
+	});
+
+	it('menandai stok koleksi theme di bawah minPerBand dengan kurung', () => {
+		const themed = structuredClone(config);
+		themed.lichess.middlegame = {
+			group: 'middlegame',
+			minPerBand: 2,
+			list: [
+				{ slug: 'garpu', name: 'Garpu', perBand: 2, themes: ['fork'] },
+				{ slug: 'middlegame', name: 'Middlegame', perBand: 1, themes: 'rest' }
+			]
+		};
+		const builder = createStockBuilder(themed);
+		for (const item of [
+			...rows,
+			phase('g1', 'middlegame fork short', 1420),
+			phase('g2', 'middlegame fork short', 1520),
+			phase('g3', 'middlegame fork pin short', 1530)
+		]) {
+			builder.add(item);
+		}
+		const result = builder.finish();
+
+		expect(result.phases[0]).toMatchObject({
+			slug: 'garpu',
+			counts: [1, 2],
+			merged: [true, false]
+		});
+		expect(result.phases[1].merged).toEqual([false, false]);
+		expect(formatStockReport(result).join('\n')).toMatch(/garpu\s+\(1\)\s+2\s+3/);
 	});
 });

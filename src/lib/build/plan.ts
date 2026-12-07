@@ -7,12 +7,11 @@ import { RUSH_MODE_IDS, type RushMode } from '#lib/api/puzzle-rush.ts';
 import type { RatingRange } from '#lib/rush/pool.ts';
 import type {
 	BandRules,
-	EndgameRule,
 	KeepFilter,
 	LichessRules,
-	PhaseRule,
 	RushRules,
-	SetRule
+	SetRule,
+	ThemedPhaseRules
 } from './config.ts';
 import { fields, keep, slugify, type LichessRow } from './row.ts';
 
@@ -74,6 +73,20 @@ export interface PhaseCollection {
 	slug: string;
 	name: string;
 	perBand: number;
+	/** Koleksi yang menampung puzzle tanpa theme koleksi lain di fasenya. */
+	rest: boolean;
+}
+
+/** Koleksi middlegame atau endgame yang sudah diperiksa. */
+export interface PhasePlan {
+	group: string;
+	minPerBand: number;
+	/** Dalam urutan konfigurasi, yang juga urutan prioritas theme. */
+	collections: PhaseCollection[];
+	/** Theme → posisi koleksinya di `collections`. */
+	themes: Map<string, number>;
+	/** Posisi koleksi yang menampung sisanya. */
+	rest: number;
 }
 
 export interface LichessPlan {
@@ -91,13 +104,8 @@ export interface LichessPlan {
 	ignored: Set<string>;
 	/** Slug yang sudah dipakai aturan, yang tidak boleh diambil opening dari tag family. */
 	reserved: Map<string, string>;
-	middlegame: PhaseRule;
-	endgames: EndgameRule[];
-	endgameGroup: string;
-	/** Theme endgame → posisi koleksinya di `endgames`. */
-	endgameThemes: Map<string, number>;
-	/** Posisi koleksi yang menampung sisanya. */
-	rest: number;
+	middlegame: PhasePlan;
+	endgame: PhasePlan;
 }
 
 export function planLichess(rules: LichessRules, bandRules: BandRules): LichessPlan {
@@ -139,7 +147,7 @@ export function planLichess(rules: LichessRules, bandRules: BandRules): LichessP
 		throw new Error(`${at}.openings.sets: putih dan hitam sama-sama "${white.set}"`);
 	}
 
-	const plan: LichessPlan = {
+	const plan: Omit<LichessPlan, 'middlegame' | 'endgame'> = {
 		bands,
 		colours: [white, black],
 		perColour: planTiers(rules),
@@ -149,12 +157,7 @@ export function planLichess(rules: LichessRules, bandRules: BandRules): LichessP
 		families: new Map(),
 		variations: new Map(),
 		ignored: new Set(),
-		reserved: slugs,
-		middlegame: rules.middlegame,
-		endgames: rules.endgames.list,
-		endgameGroup: rules.endgames.group,
-		endgameThemes: new Map(),
-		rest: -1
+		reserved: slugs
 	};
 
 	for (const [key, tags] of [
@@ -193,41 +196,85 @@ export function planLichess(rules: LichessRules, bandRules: BandRules): LichessP
 		}
 	});
 
-	claim('middlegame', rules.middlegame.slug);
-	checkPhase(at, 'middlegame', rules.middlegame.name, rules.middlegame.perBand);
-	rules.endgames.list.forEach((endgame, i) => {
-		const where = `endgames.list[${i}]`;
-		claim(where, endgame.slug);
-		checkPhase(at, where, endgame.name, endgame.perBand);
-		if (endgame.themes === 'rest') {
-			if (plan.rest >= 0) {
-				throw new Error(
-					`${at}.${where}: "${rules.endgames.list[plan.rest].slug}" dan "${endgame.slug}" sama-sama menampung sisa`
-				);
-			}
-			plan.rest = i;
-			return;
-		}
-		if (endgame.themes.length === 0) throw new Error(`${at}.${where}.themes kosong`);
-		for (const theme of endgame.themes) {
-			const owner = plan.endgameThemes.get(theme);
-			if (owner !== undefined) {
-				throw new Error(
-					`${at}.${where}: theme "${theme}" sudah diklaim "${rules.endgames.list[owner].slug}"`
-				);
-			}
-			plan.endgameThemes.set(theme, i);
-		}
-	});
-	if (plan.rest < 0)
-		throw new Error(`${at}.endgames.list tidak punya koleksi dengan themes "rest"`);
-	return plan;
+	return {
+		...plan,
+		middlegame: planPhase(at, 'middlegame', rules.middlegame, positions, claim),
+		endgame: planPhase(at, 'endgames', rules.endgames, positions, claim)
+	};
 }
 
-function checkPhase(at: string, key: string, name: string, perBand: number) {
-	if (!name) throw new Error(`${at}.${key}.name kosong`);
+/**
+ * Koleksi satu fase: grup tiap koleksi ada dan berada di dalam grup fase, setiap theme diklaim
+ * paling banyak satu koleksi, dan tepat satu koleksi menampung sisanya.
+ */
+function planPhase(
+	at: string,
+	key: string,
+	rules: ThemedPhaseRules,
+	positions: Map<string, number>,
+	claim: (key: string, slug: string) => void
+): PhasePlan {
+	const minPerBand = rules.minPerBand ?? 1;
+	if (!Number.isInteger(minPerBand) || minPerBand < 1) {
+		throw new Error(`${at}.${key}.minPerBand minimal 1, dapat ${minPerBand}`);
+	}
+	const phase: PhasePlan = {
+		group: rules.group,
+		minPerBand,
+		collections: [],
+		themes: new Map(),
+		rest: -1
+	};
+	rules.list.forEach((rule, i) => {
+		const item = `${key}.list[${i}]`;
+		const where = `${at}.${item}`;
+		claim(item, rule.slug);
+		checkPhase(where, rule.name, rule.perBand);
+		const group = rule.group ?? rules.group;
+		if (group !== rules.group && !group.startsWith(`${rules.group}${GROUP_SEP}`)) {
+			throw new Error(`${where}.group "${group}" di luar grup fase "${rules.group}"`);
+		}
+		if (!positions.has(group))
+			throw new Error(`${where}.group "${group}" tidak ada di catalogGroups`);
+		const rest = rule.themes === 'rest';
+		phase.collections.push({
+			group,
+			slug: rule.slug,
+			name: rule.name,
+			perBand: rule.perBand,
+			rest
+		});
+		if (rule.themes === 'rest') {
+			if (phase.rest >= 0) {
+				throw new Error(
+					`${where}: "${rules.list[phase.rest].slug}" dan "${rule.slug}" sama-sama menampung sisa`
+				);
+			}
+			phase.rest = i;
+			return;
+		}
+		// Stok di bawah minPerBand pasti tertampung utuh di kandidat (2 × perBand), jadi bisa dipindah
+		// ke koleksi sisa tanpa memindai ulang.
+		if (rule.perBand < minPerBand) {
+			throw new Error(`${where}.perBand ${rule.perBand} di bawah minPerBand ${minPerBand}`);
+		}
+		if (rule.themes.length === 0) throw new Error(`${where}.themes kosong`);
+		for (const theme of rule.themes) {
+			const owner = phase.themes.get(theme);
+			if (owner !== undefined) {
+				throw new Error(`${where}: theme "${theme}" sudah diklaim "${rules.list[owner].slug}"`);
+			}
+			phase.themes.set(theme, i);
+		}
+	});
+	if (phase.rest < 0) throw new Error(`${at}.${key}.list tidak punya koleksi dengan themes "rest"`);
+	return phase;
+}
+
+function checkPhase(at: string, name: string, perBand: number) {
+	if (!name) throw new Error(`${at}.name kosong`);
 	if (!Number.isInteger(perBand) || perBand < 1) {
-		throw new Error(`${at}.${key}.perBand minimal 1, dapat ${perBand}`);
+		throw new Error(`${at}.perBand minimal 1, dapat ${perBand}`);
 	}
 }
 
@@ -277,33 +324,22 @@ export function lookupOpening(plan: LichessPlan, openingTags: string): OpeningIn
 	return { slug: slugify(family), name: family.replaceAll('_', ' '), tag: family };
 }
 
-/** Slug koleksi endgame: yang diklaim paling atas di daftar, selain itu yang menampung sisa. */
-export function endgameSlug(plan: LichessPlan, themes: string): string {
+/**
+ * Slug koleksi sebuah puzzle di fasenya: yang diklaim paling atas di daftar, selain itu yang
+ * menampung sisa.
+ */
+export function themedSlug(phase: PhasePlan, themes: string): string {
 	let best = -1;
 	for (const theme of fields(themes)) {
-		const index = plan.endgameThemes.get(theme);
+		const index = phase.themes.get(theme);
 		if (index !== undefined && (best < 0 || index < best)) best = index;
 	}
-	return plan.endgames[best < 0 ? plan.rest : best].slug;
+	return phase.collections[best < 0 ? phase.rest : best].slug;
 }
 
-/** Koleksi middlegame, lalu endgame menurut urutannya. */
+/** Koleksi middlegame, lalu endgame, masing-masing menurut urutan konfigurasi. */
 export function phaseCollections(plan: LichessPlan): PhaseCollection[] {
-	const { middlegame } = plan;
-	return [
-		{
-			group: middlegame.group,
-			slug: middlegame.slug,
-			name: middlegame.name,
-			perBand: middlegame.perBand
-		},
-		...plan.endgames.map((endgame) => ({
-			group: plan.endgameGroup,
-			slug: endgame.slug,
-			name: endgame.name,
-			perBand: endgame.perBand
-		}))
-	];
+	return [...plan.middlegame.collections, ...plan.endgame.collections];
 }
 
 /**

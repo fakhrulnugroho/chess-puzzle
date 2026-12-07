@@ -24,7 +24,17 @@ export const config: DatasetConfig = {
 		// (slug, atau induk.anak bila bersarang; paling dalam 2 tingkat lewat children).
 		catalogGroups: [
 			{ slug: 'opening', name: 'Pembukaan' },
-			{ slug: 'middlegame', name: 'Middlegame' },
+			{
+				slug: 'middlegame',
+				name: 'Middlegame',
+				children: [
+					{ slug: 'taktik-dasar', name: 'Taktik Dasar' },
+					{ slug: 'taktik-lanjut', name: 'Taktik Lanjut' },
+					{ slug: 'pola-mat', name: 'Pola Mat' },
+					{ slug: 'hitung-mat', name: 'Hitung Mat' },
+					{ slug: 'serangan', name: 'Serangan' }
+				]
+			},
 			{ slug: 'endgame', name: 'Endgame' }
 		],
 
@@ -259,9 +269,161 @@ export const config: DatasetConfig = {
 			]
 		},
 
-		// Puzzle bertema "middlegame": satu koleksi yang mencampur semua motif, dengan jatah per band.
-		// Middlegame dan endgame punya satu set, "all".
-		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perBand: 1000 },
+		// Puzzle bertema "middlegame": satu koleksi per motif, ditentukan oleh theme dari Lichess, dengan
+		// jatah per band. Middlegame dan endgame punya satu set, "all". Seperti endgame, puzzle yang punya
+		// theme beberapa koleksi masuk ke koleksi yang ditulis lebih dulu, jadi motif yang spesifik
+		// ditulis di atas yang umum: pola mat bernama, taktik lanjut (biasanya ide utama kombinasi),
+		// taktik dasar, mat N langkah, lalu serangan dan pengorbanan yang tag-nya paling luas. Urutan
+		// tampil tidak mengikuti urutan ini, melainkan pohon grup katalog.
+		//
+		// "rest" menampung puzzle tanpa theme motif (kebanyakan hanya "advantage"/"crushing" plus
+		// panjang solusi), jadi isinya posisi tanpa petunjuk tema; slug-nya "middlegame", milik koleksi
+		// middlegame tunggal sebelumnya. Koleksi theme yang stoknya di sebuah band di bawah minPerBand
+		// tidak punya sesi di band itu, dan puzzle-nya masuk ke koleksi rest.
+		middlegame: {
+			group: 'middlegame',
+			minPerBand: 30,
+			list: [
+				{
+					slug: 'smothered-mate',
+					name: 'Smothered Mate',
+					perBand: 100,
+					themes: ['smotheredMate'],
+					group: 'middlegame.pola-mat'
+				},
+				{
+					slug: 'back-rank-mate',
+					name: 'Back Rank Mate',
+					perBand: 100,
+					themes: ['backRankMate'],
+					group: 'middlegame.pola-mat'
+				},
+				{
+					slug: 'pola-mat-klasik',
+					name: 'Pola Mat Klasik',
+					perBand: 100,
+					themes: [
+						'anastasiaMate',
+						'arabianMate',
+						'bodenMate',
+						'hookMate',
+						'epauletteMate',
+						'cornerMate',
+						'morphysMate',
+						'pillsburysMate',
+						'operaMate',
+						'dovetailMate',
+						'doubleBishopMate',
+						'swallowstailMate',
+						'triangleMate',
+						'killBoxMate',
+						'blindSwineMate',
+						'vukovicMate',
+						'balestraMate'
+					],
+					group: 'middlegame.pola-mat'
+				},
+				{
+					slug: 'clearance-interference',
+					name: 'Clearance & Interference',
+					perBand: 100,
+					themes: ['clearance', 'interference'],
+					group: 'middlegame.taktik-lanjut'
+				},
+				{
+					slug: 'zwischenzug-quiet-move',
+					name: 'Zwischenzug & Langkah Tenang',
+					perBand: 100,
+					themes: ['intermezzo', 'quietMove'],
+					group: 'middlegame.taktik-lanjut'
+				},
+				{
+					slug: 'deflection-attraction',
+					name: 'Deflection & Attraction',
+					perBand: 100,
+					themes: ['deflection', 'attraction', 'capturingDefender'],
+					group: 'middlegame.taktik-lanjut'
+				},
+				{
+					slug: 'bidak-maju-promosi',
+					name: 'Bidak Maju & Promosi',
+					perBand: 100,
+					themes: ['advancedPawn', 'promotion', 'underPromotion'],
+					group: 'middlegame.taktik-lanjut'
+				},
+				{
+					slug: 'langkah-bertahan',
+					name: 'Langkah Bertahan',
+					perBand: 100,
+					themes: ['defensiveMove'],
+					group: 'middlegame.taktik-lanjut'
+				},
+				{
+					slug: 'serangan-terbuka',
+					name: 'Serangan Terbuka',
+					perBand: 100,
+					themes: ['discoveredAttack', 'discoveredCheck', 'doubleCheck'],
+					group: 'middlegame.taktik-dasar'
+				},
+				{
+					slug: 'pin-skewer',
+					name: 'Pin & Skewer',
+					perBand: 100,
+					themes: ['pin', 'skewer', 'xRayAttack'],
+					group: 'middlegame.taktik-dasar'
+				},
+				{
+					slug: 'garpu',
+					name: 'Garpu',
+					perBand: 100,
+					themes: ['fork'],
+					group: 'middlegame.taktik-dasar'
+				},
+				{
+					slug: 'buah-menggantung',
+					name: 'Buah Menggantung & Terjebak',
+					perBand: 100,
+					themes: ['hangingPiece', 'trappedPiece'],
+					group: 'middlegame.taktik-dasar'
+				},
+				{
+					slug: 'mat-1-langkah',
+					name: 'Mat 1 Langkah',
+					perBand: 100,
+					themes: ['mateIn1'],
+					group: 'middlegame.hitung-mat'
+				},
+				{
+					slug: 'mat-2-langkah',
+					name: 'Mat 2 Langkah',
+					perBand: 100,
+					themes: ['mateIn2'],
+					group: 'middlegame.hitung-mat'
+				},
+				{
+					slug: 'mat-3-langkah-lebih',
+					name: 'Mat 3+ Langkah',
+					perBand: 100,
+					themes: ['mateIn3', 'mateIn4', 'mateIn5'],
+					group: 'middlegame.hitung-mat'
+				},
+				{
+					slug: 'serangan-raja',
+					name: 'Serangan ke Raja',
+					perBand: 100,
+					themes: ['kingsideAttack', 'queensideAttack', 'exposedKing', 'attackingF2F7'],
+					group: 'middlegame.serangan'
+				},
+				{
+					slug: 'pengorbanan',
+					name: 'Pengorbanan',
+					perBand: 100,
+					themes: ['sacrifice'],
+					group: 'middlegame.serangan'
+				},
+				{ slug: 'middlegame', name: 'Cari Langkah Terbaik', perBand: 200, themes: 'rest' }
+			]
+		},
 
 		// Puzzle bertema "endgame": satu koleksi per jenis materi, ditentukan oleh theme endgame dari
 		// Lichess, dengan jatah per band. Puzzle yang punya theme beberapa koleksi masuk ke koleksi

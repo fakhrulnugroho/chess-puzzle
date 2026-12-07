@@ -35,7 +35,10 @@ const config: DatasetConfig = {
 			ignore: { generic: ['Kings_Pawn_Game'], rare: [] },
 			groups: []
 		},
-		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perBand: 2 },
+		middlegame: {
+			group: 'middlegame',
+			list: [{ slug: 'middlegame', name: 'Middlegame', perBand: 2, themes: 'rest' }]
+		},
 		endgames: {
 			group: 'endgame',
 			list: [
@@ -307,6 +310,77 @@ describe('createBuilder', () => {
 			{ id: 'rusak', reason: 'kolom Rating: "x" bukan bilangan bulat' }
 		]);
 		expect(formatReport(withBroken, true).join('\n')).toContain('rusak: kolom Rating');
+	});
+});
+
+describe('koleksi theme middlegame', () => {
+	/** Garpu punya koleksi sendiri di subgrup, dengan ambang stok 2 per band. */
+	const themed = structuredClone(config);
+	themed.lichess.catalogGroups[1].children = [{ slug: 'taktik', name: 'Taktik' }];
+	themed.lichess.middlegame = {
+		group: 'middlegame',
+		minPerBand: 2,
+		list: [
+			{
+				slug: 'garpu',
+				name: 'Garpu',
+				perBand: 2,
+				themes: ['fork'],
+				group: 'middlegame.taktik'
+			},
+			{ slug: 'middlegame', name: 'Cari Langkah Terbaik', perBand: 3, themes: 'rest' }
+		]
+	};
+	// Band 1500: dua garpu (memenuhi ambang); band 1400: satu garpu (di bawah ambang).
+	const forks = [
+		phase('f1', 'middlegame fork short', 1540),
+		phase('f2', 'middlegame fork pin short', 1530),
+		phase('f3', 'middlegame fork short', 1450)
+	];
+
+	function buildThemed(rows: LichessRow[]) {
+		const builder = createBuilder(themed);
+		for (const item of rows) builder.add(item);
+		return builder.finish();
+	}
+
+	const result = buildThemed([...lichessRows, ...forks, ...rushRows]);
+
+	it('memasukkan puzzle bertheme ke koleksinya dan sisanya ke koleksi sisa', () => {
+		expect(sessionIds(result, 1500, 'garpu')).toEqual([['lichess:f2', 'lichess:f1']]);
+		expect(sessionIds(result, 1500, 'middlegame')).toEqual([
+			['lichess:m1', 'lichess:m2', 'lichess:m3']
+		]);
+	});
+
+	it('memindah stok di bawah ambang ke koleksi sisa di band yang sama', () => {
+		expect(sessionIds(result, 1400, 'garpu')).toBeUndefined();
+		expect(sessionIds(result, 1400, 'middlegame')).toEqual([['lichess:f3', 'lichess:m4']]);
+		expect(result.lichess.reports.find((r) => r.slug === 'garpu')).toMatchObject({
+			kept: [0, 2],
+			merged: 1
+		});
+		expect(formatReport(result).join('\n')).toMatch(/garpu\s+2\s+0\s+2\s+2\s+0\s+1/);
+	});
+
+	it('menaruh koleksi yang langsung di grup fase sebelum koleksi subgrupnya', () => {
+		const order = result.dataset.catalog.collections.map((c) => [c.collection, c.group]);
+
+		expect(order.slice(1, 3)).toEqual([
+			['middlegame', 'middlegame'],
+			['garpu', 'middlegame.taktik']
+		]);
+	});
+
+	it('tidak mengubah isi endgame', () => {
+		expect(sessionIds(result, 1500, 'rook-endgame')).toEqual([['lichess:e1']]);
+		expect(sessionIds(result, 1400, 'mixed-endgame')).toEqual([['lichess:e2']]);
+	});
+
+	it('menolak koleksi theme yang di semua band di bawah ambang', () => {
+		expect(() => buildThemed([...lichessRows, forks[0], ...rushRows])).toThrow(
+			'koleksi "garpu": tanpa puzzle'
+		);
 	});
 });
 

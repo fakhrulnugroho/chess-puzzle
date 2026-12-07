@@ -1,18 +1,20 @@
 // Seleksi puzzle Lichess per band rating ke koleksi katalog: opening (satu koleksi per opening, satu
-// set per warna pemain), middlegame, dan endgame (satu set, `all`). Pemindainya juga mencatat stok
-// per band, yang dicetak `build-data --report-only` untuk menentukan jatah.
+// set per warna pemain), lalu middlegame dan endgame (satu koleksi per theme, satu set `all`).
+// Pemindainya juga mencatat stok per band, yang dicetak `build-data --report-only` untuk menentukan
+// jatah.
 
 import type { SessionPuzzle } from '#lib/api/puzzle.ts';
 import type { SetRule } from './config.ts';
 import { ConvertError, convertLichessPuzzle } from './convert.ts';
 import {
 	bandOf,
-	endgameSlug,
 	lookupOpening,
 	phaseCollections,
 	registerOpening,
+	themedSlug,
 	type LichessPlan,
-	type OpeningInfo
+	type OpeningInfo,
+	type PhasePlan
 } from './plan.ts';
 import {
 	better,
@@ -153,7 +155,7 @@ export class LichessScan {
 			tally.opening++;
 			this.file(opening.slug, plan.colours.length, this.openingLimit, index, colour, row);
 		} else if (phase === 'middlegame' || phase === 'endgame') {
-			const slug = phase === 'endgame' ? endgameSlug(plan, row.themes) : plan.middlegame.slug;
+			const slug = themedSlug(phase === 'endgame' ? plan.endgame : plan.middlegame, row.themes);
 			let counts = this.phaseCounts.get(slug);
 			if (!counts) {
 				counts = plan.bands.bands.map(() => 0);
@@ -228,6 +230,8 @@ export interface CollectionReport {
 	/** Puzzle yang diambil per band, searah dengan band rencana. */
 	kept: number[];
 	rejects: Reject[];
+	/** Kandidat yang dipindah ke koleksi sisa fasenya karena stok band-nya di bawah `minPerBand`. */
+	merged: number;
 }
 
 export interface LichessBuild {
@@ -271,7 +275,8 @@ function buildCollection(
 		slug: meta.slug,
 		quota: quota * sets.length,
 		kept: [],
-		rejects: []
+		rejects: [],
+		merged: 0
 	};
 	plan.bands.bands.forEach((band, index) => {
 		const puzzles: SessionPuzzle[] = [];
@@ -311,6 +316,56 @@ function orderCollections<T extends { slug: string; group: string }>(
 		.map(({ collection }) => collection);
 }
 
+/**
+ * Koleksi satu fase dalam urutan konfigurasi. Koleksi theme yang stoknya di sebuah band di bawah
+ * `minPerBand` tidak punya sesi di band itu; kandidatnya ditambahkan ke kandidat koleksi sisa di band
+ * yang sama. Stok sekecil itu tersimpan utuh di kandidat (`planPhase` menjaga `minPerBand` paling
+ * besar `perBand`), jadi hasilnya sama dengan bila puzzle itu sejak awal masuk koleksi sisa. Hasil
+ * pindai tidak diubah.
+ */
+function buildPhase(
+	scan: LichessScan,
+	plan: LichessPlan,
+	phase: PhasePlan
+): { collection: SelectedCollection; report: CollectionReport }[] {
+	const rest = phase.collections[phase.rest];
+	const restCandidates = plan.bands.bands.map((_, band) => {
+		const rows = new TopRows(2 * rest.perBand);
+		for (const row of scan.candidates.get(rest.slug)?.[band][0].sorted() ?? []) rows.push(row);
+		return rows;
+	});
+	const meta = (c: PhasePlan['collections'][number]) => ({
+		slug: c.slug,
+		name: c.name,
+		group: c.group
+	});
+
+	const built = phase.collections.map((item) => {
+		if (item.rest) return null;
+		const counts = scan.phaseCounts.get(item.slug);
+		let merged = 0;
+		const buckets = scan.candidates.get(item.slug)?.map((sets, band) => {
+			if ((counts?.[band] ?? 0) >= phase.minPerBand) return sets;
+			for (const row of sets[0].sorted()) {
+				restCandidates[band].push(row);
+				merged++;
+			}
+			return [];
+		});
+		const result = buildCollection(plan, meta(item), item.perBand, [PHASE_SET], buckets);
+		result.report.merged = merged;
+		return result;
+	});
+	built[phase.rest] = buildCollection(
+		plan,
+		meta(rest),
+		rest.perBand,
+		[PHASE_SET],
+		restCandidates.map((rows) => [rows])
+	);
+	return built as { collection: SelectedCollection; report: CollectionReport }[];
+}
+
 /** Memilih puzzle semua koleksi di setiap band dari hasil pindai dump. */
 export function buildLichess(scan: LichessScan, plan: LichessPlan): LichessBuild {
 	const takeTop = plan.perColour.length;
@@ -338,19 +393,14 @@ export function buildLichess(scan: LichessScan, plan: LichessPlan): LichessBuild
 		collections.push(collection);
 	});
 
-	for (const phase of phaseCollections(plan)) {
-		const { collection, report } = buildCollection(
-			plan,
-			{ slug: phase.slug, name: phase.name, group: phase.group },
-			phase.perBand,
-			[PHASE_SET],
-			scan.candidates.get(phase.slug)
-		);
-		reports.push(report);
-		if (collection.bands.length === 0) {
-			throw new Error(`koleksi "${phase.slug}": tanpa puzzle; periksa tema-temanya`);
+	for (const phase of [plan.middlegame, plan.endgame]) {
+		for (const { collection, report } of buildPhase(scan, plan, phase)) {
+			reports.push(report);
+			if (collection.bands.length === 0) {
+				throw new Error(`koleksi "${collection.slug}": tanpa puzzle; periksa tema-temanya`);
+			}
+			collections.push(collection);
 		}
-		collections.push(collection);
 	}
 
 	return {

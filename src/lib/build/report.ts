@@ -68,21 +68,31 @@ export function formatReport(result: BuildResult, verbose = false): string[] {
 		''
 	];
 
-	const rows = [['KOLEKSI', 'JATAH/BAND', ...bands, 'TERAMBIL', 'DITOLAK']];
+	const rows = [['KOLEKSI', 'JATAH/BAND', ...bands, 'TERAMBIL', 'DITOLAK', 'KE SISA']];
 	const kept = result.bands.map(() => 0);
 	let rejected = 0;
+	let merged = 0;
 	for (const report of lichess.reports) {
 		report.kept.forEach((n, i) => (kept[i] += n));
 		rejected += report.rejects.length;
+		merged += report.merged;
 		rows.push([
 			report.slug,
 			String(report.quota),
 			...report.kept.map(String),
 			String(total(report.kept)),
-			String(report.rejects.length)
+			String(report.rejects.length),
+			String(report.merged)
 		]);
 	}
-	rows.push(['TOTAL', '', ...kept.map(String), String(total(kept)), String(rejected)]);
+	rows.push([
+		'TOTAL',
+		'',
+		...kept.map(String),
+		String(total(kept)),
+		String(rejected),
+		String(merged)
+	]);
 	lines.push(...table(rows, numericFrom(rows, 1)), '');
 
 	lines.push(...belowCut(lichess.belowCut));
@@ -153,9 +163,11 @@ export function formatStockReport(result: StockResult, verbose = false): string[
 
 	lines.push(...belowCut(result.belowCut));
 
+	// Stok dalam kurung di bawah minPerBand: saat build dipindah ke koleksi sisa fasenya.
 	const phases = [['KOLEKSI', ...bands, 'TOTAL']];
 	for (const phase of result.phases) {
-		phases.push([phase.slug, ...phase.counts.map(String), String(phase.total)]);
+		const counts = phase.counts.map((n, i) => (phase.merged[i] ? `(${n})` : String(n)));
+		phases.push([phase.slug, ...counts, String(phase.total)]);
 	}
 	lines.push(...table(phases, numericFrom(phases, 1)));
 

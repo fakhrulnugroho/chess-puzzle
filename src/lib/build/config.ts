@@ -39,20 +39,30 @@ export interface OpeningGroupRule {
 	variations?: string[];
 }
 
-export interface PhaseRule {
-	/** Path grup katalog. */
-	group: string;
+/** Satu koleksi middlegame atau endgame, ditentukan oleh theme Lichess. */
+export interface ThemedRule {
 	slug: string;
 	name: string;
 	perBand: number;
+	/** Theme Lichess yang diklaim koleksi ini, atau `'rest'` untuk sisanya. */
+	themes: string[] | 'rest';
+	/** Path grup katalog: grup fase atau turunannya. Bawaan: grup fase. */
+	group?: string;
 }
 
-export interface EndgameRule {
-	slug: string;
-	name: string;
-	perBand: number;
-	/** Theme endgame Lichess yang diklaim koleksi ini, atau `'rest'` untuk sisanya. */
-	themes: string[] | 'rest';
+/**
+ * Koleksi satu fase (middlegame atau endgame). Puzzle masuk koleksi pertama di `list` yang
+ * mengklaim salah satu theme-nya, selain itu ke koleksi `'rest'` (tepat satu).
+ */
+export interface ThemedPhaseRules {
+	/** Path grup katalog fase. */
+	group: string;
+	/**
+	 * Stok paling sedikit sebuah koleksi theme di satu band. Di bawahnya koleksi itu tidak punya
+	 * sesi di band tersebut, dan puzzle-nya masuk koleksi `'rest'`. Bawaan 1: tidak ada yang dipindah.
+	 */
+	minPerBand?: number;
+	list: ThemedRule[];
 }
 
 /**
@@ -83,8 +93,8 @@ export interface LichessRules {
 		ignore: { generic: string[]; rare: string[] };
 		groups: OpeningGroupRule[];
 	};
-	middlegame: PhaseRule;
-	endgames: { group: string; list: EndgameRule[] };
+	middlegame: ThemedPhaseRules;
+	endgames: ThemedPhaseRules;
 }
 
 export interface SessionRules {

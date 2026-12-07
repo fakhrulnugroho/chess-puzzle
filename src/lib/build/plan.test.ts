@@ -6,12 +6,13 @@ import {
 	bandOf,
 	bucketOf,
 	countedThemes,
-	endgameSlug,
 	groupPositions,
 	lookupOpening,
+	phaseCollections,
 	planBands,
 	planLichess,
-	planRush
+	planRush,
+	themedSlug
 } from './plan.ts';
 import type { LichessRow } from './row.ts';
 
@@ -66,6 +67,65 @@ describe('planLichess', () => {
 		expect(() => planLichess(rules.lichess, rules.bands)).toThrow(
 			'theme "rookEndgame" sudah diklaim'
 		);
+	});
+
+	it('menolak theme middlegame yang diklaim dua koleksi, tetapi tidak antar-fase', () => {
+		const twice = clone();
+		twice.lichess.middlegame.list[1].themes = ['fork'];
+		expect(() => planLichess(twice.lichess, twice.bands)).toThrow(
+			'middlegame.list[10]: theme "fork" sudah diklaim "back-rank-mate"'
+		);
+
+		const across = clone();
+		across.lichess.endgames.list[0].themes = ['fork'];
+		expect(() => planLichess(across.lichess, across.bands)).not.toThrow();
+	});
+
+	it('menolak grup koleksi di luar grup fase atau yang tidak ada', () => {
+		const outside = clone();
+		outside.lichess.middlegame.list[0].group = 'endgame';
+		expect(() => planLichess(outside.lichess, outside.bands)).toThrow(
+			'middlegame.list[0].group "endgame" di luar grup fase "middlegame"'
+		);
+
+		const missing = clone();
+		missing.lichess.middlegame.list[0].group = 'middlegame.tidak-ada';
+		expect(() => planLichess(missing.lichess, missing.bands)).toThrow(
+			'group "middlegame.tidak-ada" tidak ada di catalogGroups'
+		);
+	});
+
+	it('menolak minPerBand yang bukan bilangan bulat positif atau melebihi perBand koleksi theme', () => {
+		const zero = clone();
+		zero.lichess.middlegame.minPerBand = 0;
+		expect(() => planLichess(zero.lichess, zero.bands)).toThrow('middlegame.minPerBand minimal 1');
+
+		const above = clone();
+		above.lichess.middlegame.minPerBand = 150;
+		expect(() => planLichess(above.lichess, above.bands)).toThrow(
+			'middlegame.list[0].perBand 100 di bawah minPerBand 150'
+		);
+	});
+
+	it('menolak fase tanpa koleksi sisa', () => {
+		const rules = clone();
+		rules.lichess.middlegame.list = rules.lichess.middlegame.list.filter(
+			(c) => c.themes !== 'rest'
+		);
+
+		expect(() => planLichess(rules.lichess, rules.bands)).toThrow(
+			'lichess.middlegame.list tidak punya koleksi dengan themes "rest"'
+		);
+	});
+
+	it('memberi koleksi tanpa group grup fasenya', () => {
+		const plan = planLichess(config.lichess, config.bands);
+		const groups = new Map(phaseCollections(plan).map((c) => [c.slug, c.group]));
+
+		expect(groups.get('middlegame')).toBe('middlegame');
+		expect(groups.get('garpu')).toBe('middlegame.taktik-dasar');
+		expect(groups.get('rook-endgame')).toBe('endgame');
+		expect(plan.endgame.minPerBand).toBe(1);
 	});
 
 	it('menolak family yang diklaim grup tetapi juga diabaikan', () => {
@@ -197,16 +257,39 @@ describe('lookupOpening', () => {
 	});
 });
 
-describe('endgameSlug', () => {
+describe('themedSlug', () => {
 	const plan = planLichess(config.lichess, config.bands);
 
-	it('memilih koleksi yang ditulis paling atas bila beberapa theme cocok', () => {
-		expect(endgameSlug(plan, 'endgame pawnEndgame rookEndgame')).toBe('rook-endgame');
-		expect(endgameSlug(plan, 'endgame queenRookEndgame queenEndgame')).toBe('queen-rook-endgame');
+	it('memilih koleksi endgame yang ditulis paling atas bila beberapa theme cocok', () => {
+		expect(themedSlug(plan.endgame, 'endgame pawnEndgame rookEndgame')).toBe('rook-endgame');
+		expect(themedSlug(plan.endgame, 'endgame queenRookEndgame queenEndgame')).toBe(
+			'queen-rook-endgame'
+		);
 	});
 
-	it('menampung puzzle tanpa theme koleksi di mixed-endgame', () => {
-		expect(endgameSlug(plan, 'endgame fork short')).toBe('mixed-endgame');
+	it('menampung puzzle endgame tanpa theme koleksi di mixed-endgame', () => {
+		expect(themedSlug(plan.endgame, 'endgame fork short')).toBe('mixed-endgame');
+	});
+
+	it('mendahulukan motif spesifik middlegame atas yang umum', () => {
+		expect(themedSlug(plan.middlegame, 'middlegame fork pin short')).toBe('pin-skewer');
+		expect(themedSlug(plan.middlegame, 'middlegame fork mateIn2 mate short')).toBe('garpu');
+		expect(themedSlug(plan.middlegame, 'middlegame deflection fork long')).toBe(
+			'deflection-attraction'
+		);
+		expect(themedSlug(plan.middlegame, 'middlegame smotheredMate mateIn3 sacrifice')).toBe(
+			'smothered-mate'
+		);
+		expect(themedSlug(plan.middlegame, 'middlegame kingsideAttack mateIn1 oneMove')).toBe(
+			'mat-1-langkah'
+		);
+		expect(themedSlug(plan.middlegame, 'middlegame kingsideAttack sacrifice long')).toBe(
+			'serangan-raja'
+		);
+	});
+
+	it('menampung puzzle middlegame tanpa theme motif di koleksi "middlegame"', () => {
+		expect(themedSlug(plan.middlegame, 'advantage middlegame short')).toBe('middlegame');
 	});
 });
 
