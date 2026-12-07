@@ -2,7 +2,7 @@
 // FEN hasil adalah pemain, lalu semua langkah sisanya diputar ulang dan harus legal.
 
 import { Chess } from 'chess.js';
-import { PROVIDER } from './config.ts';
+import { PUZZLE_ID_PREFIX } from './config.ts';
 import { fields } from './row.ts';
 
 /** Puzzle hasil konversi: `moves` adalah langkah UCI pemain dan lawan sesudah langkah pertama. */
@@ -81,5 +81,5 @@ export function convertLichessPuzzle(
 		return `${move.from}${move.to}${move.promotion ?? ''}`;
 	});
 
-	return { id: `${PROVIDER}:${id}`, fen: start.join(' '), moves: line, difficulty, rating };
+	return { id: `${PUZZLE_ID_PREFIX}${id}`, fen: start.join(' '), moves: line, difficulty, rating };
 }

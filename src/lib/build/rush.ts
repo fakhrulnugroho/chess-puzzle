@@ -3,7 +3,7 @@
 
 import type { RushPuzzle } from '#lib/api/puzzle-rush.ts';
 import type { RawRushManifest } from '#lib/rush/pool.ts';
-import { PROVIDER, PROVIDER_LICENSE, PROVIDER_NAME, PROVIDER_URL } from './config.ts';
+import { SOURCE } from './config.ts';
 import { ConvertError, convertLichessPuzzle } from './convert.ts';
 import {
 	accepts,
@@ -14,6 +14,9 @@ import {
 	type RushPlan
 } from './plan.ts';
 import { better, compare, fields, type LichessRow, type Reject } from './row.ts';
+
+/** Nilai `source` di `rush.json`. */
+const RUSH_SOURCE = 'lichess';
 
 /** Path berkas sebuah bucket; rating diberi nol di depan supaya berkas terurut menurut rating. */
 export function bucketFile(bucket: RushBucketPlan): string {
@@ -117,10 +120,10 @@ export function buildRush(scan: RushScan, plan: RushPlan, version: string): Rush
 	}
 
 	const manifest: RawRushManifest = {
-		source: PROVIDER,
-		name: PROVIDER_NAME,
-		url: PROVIDER_URL,
-		license: PROVIDER_LICENSE,
+		source: RUSH_SOURCE,
+		name: SOURCE.name,
+		url: SOURCE.url,
+		license: SOURCE.license,
 		upstream_version: version,
 		bucket_width: plan.width,
 		buckets: plan.buckets.map((bucket) => ({

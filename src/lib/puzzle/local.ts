@@ -18,9 +18,8 @@ import { CATALOG_PATH, collectionPath, type CatalogFile, type CollectionFile } f
 
 export { DataNotFoundError };
 
-/** Koleksi dalam satu provider; cukup untuk mencari puzzle sebuah run. */
+/** Koleksi asal puzzle sebuah run. */
 export interface CollectionRef {
-	provider: string;
 	collection: string;
 }
 
@@ -41,17 +40,10 @@ export function buildSessionCatalog(
 	const collections = catalog.collections.map((collection) => {
 		let active = false;
 		const sessions = collection.sessions.map((session) => {
-			const ref = {
-				provider: collection.provider,
-				collection: collection.collection,
-				number: session.number
-			};
+			const ref = { collection: collection.collection, number: session.number };
 			const run = stats.activeRun;
 			const isActive =
-				run !== null &&
-				run.provider === ref.provider &&
-				run.collection === ref.collection &&
-				run.number === ref.number;
+				run !== null && run.collection === ref.collection && run.number === ref.number;
 			if (isActive) {
 				active = true;
 				activeRun = run;
@@ -63,7 +55,6 @@ export function buildSessionCatalog(
 			};
 		});
 		return {
-			provider: collection.provider,
 			collection: collection.collection,
 			name: collection.name,
 			group: collection.group,
@@ -72,14 +63,19 @@ export function buildSessionCatalog(
 			sessions
 		};
 	});
-	return { providers: catalog.providers, active_run: activeRun, collections };
+	return {
+		source: catalog.source,
+		groups: catalog.groups,
+		active_run: activeRun,
+		collections
+	};
 }
 
 export function createLocalPuzzleApi(options: LocalPuzzleApiOptions) {
 	const load = <T extends { version: number }>(path: string) => options.files.load<T>(path);
 
-	const loadCollection = ({ provider, collection }: CollectionRef) =>
-		load<CollectionFile>(collectionPath(provider, collection));
+	const loadCollection = ({ collection }: CollectionRef) =>
+		load<CollectionFile>(collectionPath(collection));
 
 	return {
 		getSessionCatalog: async (requestOptions?: RequestOptions) => {
@@ -98,7 +94,6 @@ export function createLocalPuzzleApi(options: LocalPuzzleApiOptions) {
 				throw new DataNotFoundError(`Sesi ${formatSessionRef(ref)} tidak ada.`);
 			}
 			return {
-				provider: file.provider,
 				collection: file.collection,
 				number: ref.number,
 				session_count: file.sessions.length,

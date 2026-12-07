@@ -31,7 +31,6 @@ export interface PracticeRunSummary {
 
 export interface PracticeRun {
 	id: number;
-	provider: string;
 	collection: string;
 	session_number: number;
 	status: PracticeRunStatus;
@@ -95,7 +94,6 @@ export interface TrendPoint {
 }
 
 export interface PracticeHistory {
-	provider: string;
 	collection: string;
 	session_number: number;
 	/** Terbaru dulu. */
@@ -107,8 +105,6 @@ export interface PracticeHistory {
 }
 
 /** Sesi asal sebuah run, untuk dibandingkan atau dijadikan `?sesi=`. */
-export function runSessionRef(
-	run: Pick<PracticeRun, 'provider' | 'collection' | 'session_number'>
-) {
-	return { provider: run.provider, collection: run.collection, number: run.session_number };
+export function runSessionRef(run: Pick<PracticeRun, 'collection' | 'session_number'>) {
+	return { collection: run.collection, number: run.session_number };
 }

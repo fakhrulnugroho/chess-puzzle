@@ -172,7 +172,7 @@
 			.then((catalog) => {
 				if (controller.signal.aborted) return;
 				const collection = catalog.collections.find(
-					(item) => item.provider === target.provider && item.collection === target.collection
+					(item) => item.collection === target.collection
 				);
 				if (collection) sessionCount = Math.max(0, ...collection.sessions.map((s) => s.number));
 			})

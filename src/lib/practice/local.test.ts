@@ -13,7 +13,7 @@ import {
 	RunNotRunningError
 } from './local.ts';
 
-const REF: PracticeSessionRef = { provider: 'p', collection: 'c', number: 1 };
+const REF: PracticeSessionRef = { collection: 'c', number: 1 };
 const OTHER: PracticeSessionRef = { ...REF, number: 2 };
 
 const PUZZLE = { fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] };
@@ -22,10 +22,9 @@ const PUZZLE = { fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] };
 let sessions: Record<number, string[]> = {};
 
 function getSession(ref: PracticeSessionRef): Promise<PracticeSession> {
-	const ids = ref.provider === 'p' && ref.collection === 'c' ? sessions[ref.number] : undefined;
+	const ids = ref.collection === 'c' ? sessions[ref.number] : undefined;
 	if (!ids) return Promise.reject(new DataNotFoundError('tidak ada'));
 	return Promise.resolve({
-		provider: ref.provider,
 		collection: ref.collection,
 		number: ref.number,
 		session_count: 2,
@@ -77,7 +76,6 @@ describe('createLocalPracticeApi', () => {
 		const { api } = setup();
 		const run = await api.start(REF);
 		expect(run).toMatchObject({
-			provider: 'p',
 			collection: 'c',
 			session_number: 1,
 			status: 'running',
@@ -212,7 +210,7 @@ describe('createLocalPracticeApi', () => {
 		databases.push(connection);
 		const reopened = createLocalPracticeApi({ db: () => Promise.resolve(connection), getSession });
 		const stats = await reopened.getStats();
-		expect([...stats.completed]).toEqual([['p/c/1', 1]]);
-		expect(stats.activeRun).toEqual({ id: running.id, provider: 'p', collection: 'c', number: 2 });
+		expect([...stats.completed]).toEqual([['c/1', 1]]);
+		expect(stats.activeRun).toEqual({ id: running.id, collection: 'c', number: 2 });
 	});
 });

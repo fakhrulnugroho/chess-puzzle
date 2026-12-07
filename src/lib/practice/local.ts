@@ -124,7 +124,6 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 		start: async (ref: PracticeSessionRef): Promise<PracticeRun> => {
 			const session = await options.getSession(ref);
 			const fresh: NewPracticeRun = {
-				provider: session.provider,
 				collection: session.collection,
 				session_number: session.number,
 				status: 'running',
@@ -222,7 +221,6 @@ export function createLocalPracticeApi(options: LocalPracticeApiOptions) {
 			const session = await options.getSession(ref);
 			const db = await options.db();
 			const runs = await db.getAllFromIndex('practice_runs', 'session', [
-				session.provider,
 				session.collection,
 				session.number
 			]);

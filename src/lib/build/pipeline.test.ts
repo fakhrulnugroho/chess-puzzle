@@ -151,7 +151,7 @@ describe('createBuilder', () => {
 			'rook-endgame',
 			'mixed-endgame'
 		]);
-		expect(result.dataset.catalog.providers.map((p) => p.slug)).toEqual(['lichess']);
+		expect(result.dataset.catalog.source.name).toBe('Lichess');
 	});
 
 	it('mengambil opening teratas menurut jumlah kandidat, per warna menurut urutan seleksi', () => {

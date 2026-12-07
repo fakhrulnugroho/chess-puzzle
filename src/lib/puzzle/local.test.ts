@@ -6,10 +6,10 @@ import { createDataFiles } from '#lib/data/files.ts';
 
 const CATALOG: CatalogFile = {
 	version: DATASET_VERSION,
-	providers: [{ slug: 'p', name: 'P', url: 'https://p.example', license: 'CC0-1.0', groups: [] }],
+	source: { name: 'Lichess', url: 'https://lichess.example', license: 'CC0-1.0' },
+	groups: [{ slug: 'tactics', name: 'Taktik' }],
 	collections: [
 		{
-			provider: 'p',
 			collection: 'mates',
 			name: 'Mates',
 			group: 'tactics',
@@ -26,7 +26,6 @@ const PUZZLE_A = { id: 'p:a', fen: '8/8/8/8/8/8/8/8 w - - 0 1', moves: ['a1a2'] 
 
 const MATES: CollectionFile = {
 	version: DATASET_VERSION,
-	provider: 'p',
 	collection: 'mates',
 	sessions: [
 		[
@@ -38,8 +37,8 @@ const MATES: CollectionFile = {
 };
 
 const STATS: SessionStats = {
-	completed: new Map([['p/mates/2', 3]]),
-	activeRun: { id: 7, provider: 'p', collection: 'mates', number: 1 }
+	completed: new Map([['mates/2', 3]]),
+	activeRun: { id: 7, collection: 'mates', number: 1 }
 };
 
 function fakeFetch(files: Record<string, unknown>) {
@@ -66,7 +65,7 @@ function api(files: Record<string, unknown>, stats: SessionStats = STATS) {
 	return { fetch, local };
 }
 
-const FILES = { 'catalog.json': CATALOG, 'sessions/p/mates.json': MATES };
+const FILES = { 'catalog.json': CATALOG, 'sessions/mates.json': MATES };
 
 describe('buildSessionCatalog', () => {
 	it('menempelkan status latihan ke tiap sesi', () => {
@@ -82,7 +81,7 @@ describe('buildSessionCatalog', () => {
 	it('run aktif di sesi yang tidak ada di katalog diabaikan', () => {
 		const stats = {
 			...EMPTY_STATS,
-			activeRun: { id: 1, provider: 'p', collection: 'mates', number: 9 }
+			activeRun: { id: 1, collection: 'mates', number: 9 }
 		};
 		const catalog = buildSessionCatalog(CATALOG, stats);
 		expect(catalog.active_run).toBeNull();
@@ -94,15 +93,14 @@ describe('createLocalPuzzleApi', () => {
 	it('getSessionCatalog menggabungkan berkas katalog dengan status', async () => {
 		const { local } = api(FILES);
 		const catalog = await local.getSessionCatalog();
+		expect(catalog.source).toEqual(CATALOG.source);
+		expect(catalog.groups).toEqual(CATALOG.groups);
 		expect(catalog.collections[0].sessions[1].completed_runs).toBe(3);
 	});
 
 	it('getSession mengembalikan puzzle sesi beserta jumlah sesi koleksi', async () => {
 		const { local } = api(FILES);
-		await expect(
-			local.getSession({ provider: 'p', collection: 'mates', number: 2 })
-		).resolves.toEqual({
-			provider: 'p',
+		await expect(local.getSession({ collection: 'mates', number: 2 })).resolves.toEqual({
 			collection: 'mates',
 			number: 2,
 			session_count: 2,
@@ -112,21 +110,21 @@ describe('createLocalPuzzleApi', () => {
 
 	it('getSession menolak nomor atau koleksi yang tidak ada', async () => {
 		const { local } = api(FILES);
-		await expect(
-			local.getSession({ provider: 'p', collection: 'mates', number: 3 })
-		).rejects.toBeInstanceOf(DataNotFoundError);
-		await expect(
-			local.getSession({ provider: 'p', collection: 'lain', number: 1 })
-		).rejects.toBeInstanceOf(DataNotFoundError);
+		await expect(local.getSession({ collection: 'mates', number: 3 })).rejects.toBeInstanceOf(
+			DataNotFoundError
+		);
+		await expect(local.getSession({ collection: 'lain', number: 1 })).rejects.toBeInstanceOf(
+			DataNotFoundError
+		);
 	});
 
 	it('getPuzzle mencari di koleksi, tanpa field set, dan memuat berkasnya sekali', async () => {
 		const { local, fetch } = api(FILES);
-		const ref = { provider: 'p', collection: 'mates' };
+		const ref = { collection: 'mates' };
 		await expect(local.getPuzzle(ref, 'p:c')).resolves.toEqual({ ...PUZZLE_A, id: 'p:c' });
 		await expect(local.getPuzzle(ref, 'p:a')).resolves.toEqual(PUZZLE_A);
 		await expect(local.getPuzzle(ref, 'p:x')).resolves.toBeNull();
-		await expect(local.getPuzzle({ provider: 'p', collection: 'lain' }, 'p:a')).resolves.toBeNull();
+		await expect(local.getPuzzle({ collection: 'lain' }, 'p:a')).resolves.toBeNull();
 		expect(fetch.mock.calls.filter(([url]) => url.endsWith('mates.json'))).toHaveLength(1);
 	});
 
@@ -139,7 +137,7 @@ describe('createLocalPuzzleApi', () => {
 			files: createDataFiles({ fetch, url: (p) => p }),
 			getStats: () => Promise.resolve(EMPTY_STATS)
 		});
-		const ref = { provider: 'p', collection: 'mates' };
+		const ref = { collection: 'mates' };
 		await expect(local.getPuzzle(ref, 'p:a')).rejects.toThrow('HTTP 500');
 		await expect(local.getPuzzle(ref, 'p:a')).resolves.toEqual(PUZZLE_A);
 	});

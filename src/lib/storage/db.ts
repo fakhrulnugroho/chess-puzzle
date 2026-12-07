@@ -7,7 +7,7 @@ import type { PracticeRun } from '#lib/api/practice.ts';
 import type { RushRun } from '#lib/api/puzzle-rush.ts';
 
 export const DB_NAME = 'chess-puzzle';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** Run latihan seperti tersimpan: `PracticeRun` tanpa `summary`, yang dihitung saat dibaca. */
 export type StoredPracticeRun = Omit<PracticeRun, 'summary'>;
@@ -26,8 +26,8 @@ export interface PuzzleDb extends DBSchema {
 		key: number;
 		value: StoredPracticeRun;
 		indexes: {
-			/** `[provider, collection, session_number]`. */
-			session: [string, string, number];
+			/** `[collection, session_number]`. */
+			session: [string, number];
 			status: string;
 		};
 	};
@@ -46,7 +46,7 @@ export type PuzzleDatabase = IDBPDatabase<PuzzleDb>;
 /** `name` hanya diganti di test, agar tiap test memakai database sendiri. */
 export function openPuzzleDb(name: string = DB_NAME): Promise<PuzzleDatabase> {
 	return openDB<PuzzleDb>(name, DB_VERSION, {
-		upgrade(db, oldVersion) {
+		upgrade(db, oldVersion, _newVersion, transaction) {
 			if (oldVersion < 1) {
 				const runs = db.createObjectStore('practice_runs', { keyPath: 'id', autoIncrement: true });
 				runs.createIndex('session', ['provider', 'collection', 'session_number']);
@@ -55,6 +55,32 @@ export function openPuzzleDb(name: string = DB_NAME): Promise<PuzzleDatabase> {
 			if (oldVersion < 2) {
 				const runs = db.createObjectStore('rush_runs', { keyPath: 'id', autoIncrement: true });
 				runs.createIndex('client_run_id', 'client_run_id', { unique: true });
+			}
+			if (oldVersion < 3) {
+				// Data puzzle hanya dari Lichess, jadi sesi cukup dikenali dari koleksi dan nomornya:
+				// index sesi dibuat ulang tanpa `provider`, dan field itu dibuang dari run lama.
+				const runs = transaction.objectStore('practice_runs');
+				runs.deleteIndex('session');
+				runs.createIndex('session', ['collection', 'session_number']);
+				(async () => {
+					let cursor = await runs.openCursor();
+					while (cursor) {
+						if ('provider' in cursor.value) {
+							const run: StoredPracticeRun & { provider?: unknown } = { ...cursor.value };
+							delete run.provider;
+							await cursor.update(run);
+						}
+						cursor = await cursor.continue();
+					}
+				})().catch(() => {
+					// Request yang gagal sudah membatalkan upgrade; galat lain membatalkannya di sini, jadi
+					// database tetap di versi lama dan `openPuzzleDb` menolak.
+					try {
+						transaction.abort();
+					} catch {
+						// Transaksi sudah batal.
+					}
+				});
 			}
 		},
 		// Tab lain membuka versi skema yang lebih baru: lepaskan koneksi ini agar upgrade-nya tidak

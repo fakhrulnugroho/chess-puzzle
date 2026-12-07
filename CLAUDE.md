@@ -60,8 +60,11 @@ ada `load` yang mengambil data.
   (snake_case, bentuk lama dari api) dan fungsi murni per domain (`puzzle.ts`, `practice.ts`,
   `puzzle-rush.ts`), `http.ts` (`ApiError` dan `RequestOptions`), dan `client.ts`, tempat instans
   aplikasi `puzzleApi`, `practiceApi`, dan `puzzleRushApi` dirakit dari implementasi lokal.
-- **Data puzzle statis** (`static/data/`): `catalog.json` (provider, grup, koleksi, dan sesi
-  tanpa isi puzzle) dan `sessions/<provider>/<koleksi>.json` (isi puzzle semua sesi koleksi itu).
+- **Data puzzle statis** (`static/data/`): `catalog.json` (sumber untuk kredit, grup, koleksi,
+  dan sesi tanpa isi puzzle) dan `sessions/<koleksi>.json` (isi puzzle semua sesi koleksi itu).
+  Sumbernya hanya Lichess, jadi koleksi dikenali dari slug-nya saja (`?k=<koleksi>`,
+  `?sesi=<koleksi>/<n>`); link lama berprefiks `lichess/` tetap terbaca. Id puzzle tetap
+  `lichess:<id>` karena dirujuk riwayat latihan dan rush.
   Bentuk akhirnya disusun `src/lib/puzzle/dataset.ts` (dipanggil lewat `src/lib/build/pipeline.ts`),
   yang menolak data tidak konsisten. `src/lib/puzzle/local.ts` membacanya dengan bentuk respons
   api lama; berkas dimuat sekali lalu disimpan di memori, dan `DATASET_VERSION` harus sama dengan
@@ -80,8 +83,9 @@ ada `load` yang mengambil data.
   latihan merujuk puzzle lewat id serta isi sesi, jadi hasil build tidak boleh bergeser tanpa
   sengaja. Mengubah aturan seleksi atau ukuran sesi mengubah isi sesi dan memutus riwayat latihan.
 - **IndexedDB** (`src/lib/storage/db.ts`): database `chess-puzzle`, satu-satunya salinan data
-  yang dicatat di perangkat. Store `practice_runs` (autoIncrement `id`, index `session` dan
-  `status`) menyimpan run beserta puzzle-nya tanpa `summary`; store `rush_runs` (versi 2,
+  yang dicatat di perangkat. Store `practice_runs` (autoIncrement `id`, index `session`
+  `[collection, session_number]` sejak versi 3, dan `status`) menyimpan run beserta puzzle-nya
+  tanpa `summary`; store `rush_runs` (versi 2,
   autoIncrement `id`, index unik `client_run_id`) menyimpan run Puzzle Rush yang selesai. Skema hanya berubah lewat
   `DB_VERSION` baru dan cabang `oldVersion < N` baru di `upgrade`; cabang lama tidak diubah.
   Koneksi aplikasi lewat `puzzleDb()`, yang juga meminta `navigator.storage.persist()`.

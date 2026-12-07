@@ -18,7 +18,7 @@ export interface PuzzleVariation {
 }
 
 export interface Puzzle {
-	/** `<provider>:<hash>`. */
+	/** `lichess:<id puzzle Lichess>`. */
 	id: string;
 	/** Sisi yang mendapat giliran adalah sisi pemain. */
 	fen: string;
@@ -27,7 +27,7 @@ export interface Puzzle {
 	alternatives?: PuzzleVariation[];
 	/** 1–5, hanya pada sebagian koleksi. */
 	difficulty?: number;
-	/** Rating di sumbernya; hanya puzzle Lichess yang punya. */
+	/** Rating puzzle di Lichess. */
 	rating?: number;
 }
 
@@ -46,7 +46,6 @@ export interface PracticeSessionInfo {
 }
 
 export interface PracticeSessionCollection {
-	provider: string;
 	collection: string;
 	name: string;
 	/** Path slug grup, dipisah `.` untuk grup anak, mis. `endgame.rook`. */
@@ -60,24 +59,21 @@ export interface PracticeSessionCollection {
 /** Letak run yang sedang berjalan; `id` sama dengan `practiceApi.getActive()`. */
 export interface PracticeSessionActiveRun {
 	id: number;
-	provider: string;
 	collection: string;
 	number: number;
 }
 
-/** Metadata provider di `/puzzle-sessions`, dipakai untuk nama, urutan grup, dan kredit sumber. */
-export interface PracticeSessionProvider {
-	slug: string;
+/** Sumber data puzzle, untuk kredit di aplikasi. */
+export interface DataSource {
 	name: string;
 	url: string;
 	license: string;
-	/** Pohon grup dalam urutan tampil. */
-	groups: PuzzleGroup[];
 }
 
 export interface PracticeSessionCatalog {
-	/** Hanya provider yang punya sesi, dalam urutan tampil. */
-	providers: PracticeSessionProvider[];
+	source: DataSource;
+	/** Pohon grup dalam urutan tampil. */
+	groups: PuzzleGroup[];
 	/** `null` bila tidak ada run yang berjalan. Paling banyak satu sesi yang aktif. */
 	active_run: PracticeSessionActiveRun | null;
 	collections: PracticeSessionCollection[];
@@ -89,20 +85,18 @@ export interface SessionPuzzle extends Puzzle {
 }
 
 /**
- * Sesi latihan dari API: puzzle sebuah koleksi dengan isi dan urutan tetap. Namanya berbeda
- * dari `PuzzleSession` di `#lib/chess/puzzle.ts`, yang menilai permainan satu puzzle.
+ * Sesi latihan: puzzle sebuah koleksi dengan isi dan urutan tetap. Namanya berbeda dari
+ * `PuzzleSession` di `#lib/chess/puzzle.ts`, yang menilai permainan satu puzzle.
  */
 export interface PracticeSession {
-	provider: string;
 	collection: string;
 	number: number;
 	session_count: number;
 	puzzles: SessionPuzzle[];
 }
 
-/** Satu sesi latihan diidentifikasi oleh slug provider, slug koleksi, dan nomornya (mulai 1). */
+/** Satu sesi latihan diidentifikasi oleh slug koleksi dan nomornya (mulai 1). */
 export interface PracticeSessionRef {
-	provider: string;
 	collection: string;
 	number: number;
 }
@@ -110,33 +104,49 @@ export interface PracticeSessionRef {
 export { ApiError, type RequestOptions } from './http.ts';
 
 /**
- * Sesi ref ke nilai query `?sesi=`, mis. `lichess/sicilian-defense/12`. Tiap bagian
- * di-encode agar slug yang memuat `/` tidak memecah format; slug tanpa karakter khusus
- * menghasilkan string yang sama seperti tanpa encode.
+ * Bagian awal ref di link versi lama (`lichess/<koleksi>/<n>` dan `lichess/<koleksi>`), saat data
+ * masih dikelompokkan per sumber. Link lama tetap terbaca; link baru tidak memakainya.
  */
-export function formatSessionRef({ provider, collection, number }: PracticeSessionRef): string {
-	return [provider, collection, String(number)].map((part) => encodeURIComponent(part)).join('/');
-}
+export const LEGACY_REF_PREFIX = 'lichess';
 
 /**
- * Kebalikan `formatSessionRef`: tiap bagian di-decode. Mengembalikan null bila formatnya salah,
- * decode gagal, atau nomornya bukan bilangan bulat ≥ 1.
+ * Memecah nilai query menjadi `size` bagian yang sudah di-decode, dengan `LEGACY_REF_PREFIX` di
+ * depan diabaikan. Null bila jumlah bagian salah, ada bagian kosong, atau decode gagal.
  */
-export function parseSessionRef(value: string | null): PracticeSessionRef | null {
-	const parts = value?.split('/') ?? [];
-	if (parts.length !== 3 || parts.some((part) => part.trim() === '')) return null;
+export function decodeRefParts(value: string | null, size: number): string[] | null {
+	let parts = value?.split('/') ?? [];
+	if (parts.length === size + 1 && parts[0] === LEGACY_REF_PREFIX) parts = parts.slice(1);
+	if (parts.length !== size) return null;
 	let decoded: string[];
 	try {
 		decoded = parts.map((part) => decodeURIComponent(part));
 	} catch {
 		return null;
 	}
-	if (decoded.some((part) => part.trim() === '')) return null;
-	const [provider, collection, raw] = decoded;
+	return decoded.some((part) => part.trim() === '') ? null : decoded;
+}
+
+/**
+ * Sesi ref ke nilai query `?sesi=`, mis. `sicilian-defense/12`. Slug di-encode agar slug yang
+ * memuat `/` tidak memecah format; slug tanpa karakter khusus menghasilkan string yang sama seperti
+ * tanpa encode.
+ */
+export function formatSessionRef({ collection, number }: PracticeSessionRef): string {
+	return `${encodeURIComponent(collection)}/${number}`;
+}
+
+/**
+ * Kebalikan `formatSessionRef`, juga untuk bentuk lama `lichess/<koleksi>/<n>`. Mengembalikan null
+ * bila formatnya salah, decode gagal, atau nomornya bukan bilangan bulat ≥ 1.
+ */
+export function parseSessionRef(value: string | null): PracticeSessionRef | null {
+	const decoded = decodeRefParts(value, 2);
+	if (!decoded) return null;
+	const [collection, raw] = decoded;
 	if (!/^[1-9]\d*$/.test(raw)) return null;
 	const number = Number(raw);
 	if (!Number.isSafeInteger(number)) return null;
-	return { provider, collection, number };
+	return { collection, number };
 }
 
 /** `mate-in-2` → `Mate in 2`. Dipakai sebagai judul bila nama asli dari katalog tidak dimuat. */
@@ -184,30 +194,18 @@ export interface SessionGroupNode {
 	active: boolean;
 }
 
-export interface SessionProviderNode {
-	slug: string;
-	name: string;
-	/** Kosong bila provider tidak ada di `providers` katalog sesi. */
-	url?: string;
-	license?: string;
-	groups: SessionGroupNode[];
-}
-
-/** Nama grup bila slug-nya tidak ada di pohon grup provider. */
+/** Nama grup bila slug-nya tidak ada di pohon grup katalog. */
 const UNKNOWN_GROUP = 'Lainnya';
 
 /**
- * Menyusun katalog sesi menjadi Provider → Grup (→ grup anak) → koleksi. Nama dan urutan
- * provider serta grup diambil dari `providers`; urutan koleksi mengikuti `collections`.
- * Koleksi dengan provider atau grup yang tidak dikenal tetap tampil dengan nama dari slug,
- * dan grup tanpa koleksi disembunyikan.
+ * Menyusun katalog sesi menjadi Grup (→ grup anak) → koleksi. Nama dan urutan grup diambil dari
+ * `groups`; urutan koleksi mengikuti `collections`. Koleksi dengan grup yang tidak dikenal tetap
+ * tampil dengan nama dari slug, dan grup tanpa koleksi disembunyikan.
  */
-export function groupSessionCatalog(sessions: PracticeSessionCatalog): SessionProviderNode[] {
-	const providers = new Map<string, SessionProviderNode>();
+export function groupSessionCatalog(sessions: PracticeSessionCatalog): SessionGroupNode[] {
 	const groups = new Map<string, SessionGroupNode>();
-	const key = (provider: string, path: string) => `${provider} ${path}`;
 
-	function addGroups(provider: string, list: PuzzleGroup[], parent?: string): SessionGroupNode[] {
+	function addGroups(list: PuzzleGroup[], parent?: string): SessionGroupNode[] {
 		return list.map((group) => {
 			const path = parent ? `${parent}.${group.slug}` : group.slug;
 			const node: SessionGroupNode = {
@@ -219,30 +217,16 @@ export function groupSessionCatalog(sessions: PracticeSessionCatalog): SessionPr
 				sessionCount: 0,
 				active: false
 			};
-			groups.set(key(provider, path), node);
-			node.children = addGroups(provider, group.children ?? [], path);
+			groups.set(path, node);
+			node.children = addGroups(group.children ?? [], path);
 			return node;
 		});
 	}
 
-	for (const provider of sessions.providers ?? []) {
-		providers.set(provider.slug, {
-			slug: provider.slug,
-			name: provider.name,
-			url: provider.url,
-			license: provider.license,
-			groups: addGroups(provider.slug, provider.groups ?? [])
-		});
-	}
-
+	const roots = addGroups(sessions.groups ?? []);
 	for (const collection of sessions.collections) {
-		let provider = providers.get(collection.provider);
-		if (!provider) {
-			provider = { slug: collection.provider, name: humanizeSlug(collection.provider), groups: [] };
-			providers.set(collection.provider, provider);
-		}
 		const path = collection.group ?? '';
-		let group = groups.get(key(provider.slug, path));
+		let group = groups.get(path);
 		if (!group) {
 			const last = path.split('.').pop() ?? '';
 			group = {
@@ -254,8 +238,8 @@ export function groupSessionCatalog(sessions: PracticeSessionCatalog): SessionPr
 				sessionCount: 0,
 				active: false
 			};
-			groups.set(key(provider.slug, path), group);
-			provider.groups.push(group);
+			groups.set(path, group);
+			roots.push(group);
 		}
 		group.collections.push(collection);
 	}
@@ -276,7 +260,5 @@ export function groupSessionCatalog(sessions: PracticeSessionCatalog): SessionPr
 		});
 	}
 
-	return [...providers.values()]
-		.map((provider) => ({ ...provider, groups: prune(provider.groups) }))
-		.filter((provider) => provider.groups.length > 0);
+	return prune(roots);
 }

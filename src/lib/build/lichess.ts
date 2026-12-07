@@ -3,7 +3,6 @@
 // dibaca `buildDataset`.
 
 import type { RawCollection, RawManifest, RawPuzzle } from '#lib/puzzle/dataset.ts';
-import { PROVIDER, PROVIDER_LICENSE, PROVIDER_NAME, PROVIDER_URL } from './config.ts';
 import { ConvertError, convertLichessPuzzle } from './convert.ts';
 import {
 	endgameSlug,
@@ -184,7 +183,6 @@ function buildCollection(
 		collection.sets.push({
 			slug: set.set,
 			name: set.name,
-			mode: 'solve',
 			file,
 			count: kept.length
 		});
@@ -260,10 +258,6 @@ export function buildLichess(scan: LichessScan, plan: LichessPlan): LichessBuild
 
 	return {
 		manifest: {
-			provider: PROVIDER,
-			name: PROVIDER_NAME,
-			url: PROVIDER_URL,
-			license: PROVIDER_LICENSE,
 			groups: plan.groups,
 			collections: orderCollections(plan, collections)
 		},

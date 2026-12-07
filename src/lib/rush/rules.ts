@@ -212,7 +212,7 @@ export function newClientRunId(source: Pick<Crypto, 'getRandomValues'> & Partial
 	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Halaman puzzle di Lichess untuk ID `lichess:<id>`; `null` untuk provider lain. */
+/** Halaman puzzle di Lichess untuk ID `lichess:<id>`; `null` bila ID tidak berformat itu. */
 export function lichessPuzzleUrl(puzzleId: string): string | null {
 	const match = /^lichess:([A-Za-z0-9]+)$/.exec(puzzleId);
 	return match ? `https://lichess.org/training/${match[1]}` : null;

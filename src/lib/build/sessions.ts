@@ -13,7 +13,6 @@ import { compare } from './row.ts';
  * nomornya, jadi masukan yang sama harus selalu menghasilkan sesi yang sama.
  */
 export function generateSessions(
-	provider: string,
 	collection: RawCollection,
 	readSet: (file: string) => RawPuzzle[],
 	rules: SessionRules
@@ -28,17 +27,16 @@ export function generateSessions(
 	const entries: { id: string; set: string; rating: number }[] = [];
 	const seen = new Set<string>();
 	for (const set of collection.sets) {
-		if (set.mode !== 'solve') continue;
 		for (const puzzle of readSet(set.file)) {
 			if (seen.has(puzzle.id)) continue;
 			seen.add(puzzle.id);
 			if (!puzzle.rating) {
-				throw new Error(`${provider}/${collection.slug}: puzzle ${puzzle.id} tanpa rating`);
+				throw new Error(`${collection.slug}: puzzle ${puzzle.id} tanpa rating`);
 			}
 			entries.push({ id: puzzle.id, set: set.slug, rating: puzzle.rating });
 		}
 	}
-	if (entries.length === 0) throw new Error(`${provider}/${collection.slug} tidak punya puzzle`);
+	if (entries.length === 0) throw new Error(`${collection.slug} tidak punya puzzle`);
 	entries.sort((a, b) => a.rating - b.rating || compare(a.id, b.id));
 
 	const sessions: RawSessionFile['sessions'] = [];
@@ -52,5 +50,5 @@ export function generateSessions(
 		});
 		start = end;
 	}
-	return { provider, collection: collection.slug, total: entries.length, sessions };
+	return { collection: collection.slug, total: entries.length, sessions };
 }

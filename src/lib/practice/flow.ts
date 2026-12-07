@@ -17,14 +17,10 @@ export type StartDecision =
 	| { kind: 'conflict'; run: PracticeRun };
 
 export function isSameSession(
-	run: Pick<PracticeRun, 'provider' | 'collection' | 'session_number'>,
+	run: Pick<PracticeRun, 'collection' | 'session_number'>,
 	ref: PracticeSessionRef
 ): boolean {
-	return (
-		run.provider === ref.provider &&
-		run.collection === ref.collection &&
-		run.session_number === ref.number
-	);
+	return run.collection === ref.collection && run.session_number === ref.number;
 }
 
 /** Langkah pertama saat membuka sesi `ref`, dari run yang sedang berjalan (`practiceApi.getActive`). */

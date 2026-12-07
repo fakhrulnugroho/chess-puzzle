@@ -1,7 +1,7 @@
 // Tipe konfigurasi pembentuk data puzzle (`scripts/dataset.config.ts`). Pipeline ini membaca dump
 // Lichess dan menghasilkan `static/data/`; aturannya ditulis di berkas konfigurasi, bukan di kode.
 
-import type { PuzzleGroup } from '#lib/api/puzzle.ts';
+import type { DataSource, PuzzleGroup } from '#lib/api/puzzle.ts';
 import type { RushMode } from '#lib/api/puzzle-rush.ts';
 import type { RatingRange } from '#lib/rush/pool.ts';
 
@@ -118,8 +118,15 @@ export interface DatasetConfig {
 	rush: RushRules;
 }
 
-/** Penyedia tunggal data: dump Lichess. */
-export const PROVIDER = 'lichess';
-export const PROVIDER_NAME = 'Lichess';
-export const PROVIDER_URL = 'https://database.lichess.org/#puzzles';
-export const PROVIDER_LICENSE = 'CC0-1.0';
+/** Satu-satunya sumber data: dump puzzle Lichess. Ditampilkan sebagai kredit di aplikasi. */
+export const SOURCE: DataSource = {
+	name: 'Lichess',
+	url: 'https://database.lichess.org/#puzzles',
+	license: 'CC0-1.0'
+};
+
+/**
+ * Prefiks id puzzle, mis. `lichess:00sHx`. Riwayat latihan dan Puzzle Rush merujuk puzzle lewat id
+ * ini, jadi jangan diubah.
+ */
+export const PUZZLE_ID_PREFIX = 'lichess:';

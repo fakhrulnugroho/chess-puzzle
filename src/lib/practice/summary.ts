@@ -178,7 +178,6 @@ export function buildHistory(
 	}
 
 	return {
-		provider: ref.provider,
 		collection: ref.collection,
 		session_number: ref.number,
 		runs: historyRuns,
@@ -198,14 +197,12 @@ export interface SessionStats {
 export const EMPTY_STATS: SessionStats = { completed: new Map(), activeRun: null };
 
 export function sessionStats(
-	runs: Iterable<
-		Pick<StoredPracticeRun, 'id' | 'provider' | 'collection' | 'session_number' | 'status'>
-	>
+	runs: Iterable<Pick<StoredPracticeRun, 'id' | 'collection' | 'session_number' | 'status'>>
 ): SessionStats {
 	const completed = new Map<string, number>();
 	let activeRun: PracticeSessionActiveRun | null = null;
 	for (const run of runs) {
-		const ref = { provider: run.provider, collection: run.collection, number: run.session_number };
+		const ref = { collection: run.collection, number: run.session_number };
 		if (run.status === 'completed') {
 			const key = formatSessionRef(ref);
 			completed.set(key, (completed.get(key) ?? 0) + 1);

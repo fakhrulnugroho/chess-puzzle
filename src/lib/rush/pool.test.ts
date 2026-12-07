@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RushPuzzle } from '#lib/api/puzzle-rush.ts';
 import { buildRushPool, type RawRushManifest } from './pool';
+import { DATASET_VERSION } from '#lib/puzzle/dataset.ts';
 
 const puzzle = (id: string, rating: number): RushPuzzle => ({
 	id,
@@ -44,7 +45,7 @@ const build = (m = manifest(), files = BUCKETS) =>
 describe('buildRushPool', () => {
 	it('membentuk bucket dan langkah tangga per mode', () => {
 		const pool = build();
-		expect(pool.version).toBe(1);
+		expect(pool.version).toBe(DATASET_VERSION);
 		expect(pool.buckets.map((b) => [b.min, b.max, b.puzzles.length])).toEqual([
 			[600, 699, 2],
 			[700, 799, 2]

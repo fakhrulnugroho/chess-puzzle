@@ -81,8 +81,7 @@ function write(path: string, value: unknown) {
 
 rmSync(outDir, { recursive: true, force: true });
 write(CATALOG_PATH, result.dataset.catalog);
-for (const file of result.dataset.collections)
-	write(collectionPath(file.provider, file.collection), file);
+for (const file of result.dataset.collections) write(collectionPath(file.collection), file);
 write(RUSH_POOL_PATH, result.rush);
 
 console.log(['', ...formatReport(result, values.verbose), ''].join('\n'));

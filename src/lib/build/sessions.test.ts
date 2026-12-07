@@ -15,16 +15,14 @@ function collection(count: number) {
 		slug: 'koleksi',
 		name: 'Koleksi',
 		group: 'g',
-		sets: [{ slug: 's', name: 'S', mode: 'solve', file: 's.jsonl', count }]
+		sets: [{ slug: 's', name: 'S', file: 's.jsonl', count }]
 	};
 	return { raw, read: () => puzzles };
 }
 
 const sizes = (count: number, size: number, minLast: number) => {
 	const { raw, read } = collection(count);
-	return generateSessions('lichess', raw, read, { size, minLast }).sessions.map(
-		(s) => s.puzzles.length
-	);
+	return generateSessions(raw, read, { size, minLast }).sessions.map((s) => s.puzzles.length);
 };
 
 describe('generateSessions', () => {
@@ -57,21 +55,17 @@ describe('generateSessions', () => {
 			sets: sets.map(({ file, puzzles }, i) => ({
 				slug: `set-${i}`,
 				name: 'S',
-				mode: 'solve',
 				file,
 				count: puzzles.length
 			}))
 		};
 
-		const file = generateSessions(
-			'lichess',
-			raw,
-			(name) => sets.find((s) => s.file === name)!.puzzles,
-			{ size: 2, minLast: 0 }
-		);
+		const file = generateSessions(raw, (name) => sets.find((s) => s.file === name)!.puzzles, {
+			size: 2,
+			minLast: 0
+		});
 
 		expect(file).toEqual({
-			provider: 'lichess',
 			collection: 'koleksi',
 			total: 4,
 			sessions: [
@@ -97,7 +91,7 @@ describe('generateSessions', () => {
 		const { raw } = collection(2);
 
 		expect(() =>
-			generateSessions('lichess', raw, () => [puzzle('a', 1500), puzzle('b')], {
+			generateSessions(raw, () => [puzzle('a', 1500), puzzle('b')], {
 				size: 10,
 				minLast: 5
 			})
@@ -107,13 +101,11 @@ describe('generateSessions', () => {
 	it('menolak koleksi kosong dan pengaturan yang tidak sah', () => {
 		const { raw } = collection(2);
 
-		expect(() => generateSessions('lichess', raw, () => [], { size: 10, minLast: 5 })).toThrow(
+		expect(() => generateSessions(raw, () => [], { size: 10, minLast: 5 })).toThrow(
 			'tidak punya puzzle'
 		);
-		expect(() => generateSessions('lichess', raw, () => [], { size: 0, minLast: 0 })).toThrow(
-			'sessions.size'
-		);
-		expect(() => generateSessions('lichess', raw, () => [], { size: 10, minLast: 11 })).toThrow(
+		expect(() => generateSessions(raw, () => [], { size: 0, minLast: 0 })).toThrow('sessions.size');
+		expect(() => generateSessions(raw, () => [], { size: 10, minLast: 11 })).toThrow(
 			'sessions.minLast'
 		);
 	});

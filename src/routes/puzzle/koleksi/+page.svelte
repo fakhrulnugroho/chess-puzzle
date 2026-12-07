@@ -51,7 +51,7 @@
 	);
 	const title = $derived(collection?.name ?? (ref ? humanizeSlug(ref.collection) : 'Koleksi'));
 	const eyebrow = $derived(
-		located ? [located.providerName, ...located.groupNames].join(' · ') : undefined
+		located ? [located.sourceName, ...located.groupNames].join(' · ') : undefined
 	);
 
 	useShellChrome(() => ({ header: topBar }));
@@ -96,8 +96,7 @@
 	/** Nilai query `?sesi=` untuk halaman latihan dan riwayat. */
 	function sessionParam(number: number) {
 		if (!collection) return '';
-		const sessionRef = { provider: collection.provider, collection: collection.collection, number };
-		return encodeURIComponent(formatSessionRef(sessionRef));
+		return encodeURIComponent(formatSessionRef({ collection: collection.collection, number }));
 	}
 
 	const formatCount = (count: number) => count.toLocaleString('id-ID');

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildDataset,
 	collectionPath,
+	DATASET_VERSION,
 	type DatasetInput,
 	type RawManifest,
 	type RawPuzzle,
@@ -15,55 +16,53 @@ const puzzle = (id: string, extra: Partial<RawPuzzle> = {}): RawPuzzle => ({
 	...extra
 });
 
-function manifest(provider: string, overrides: Partial<RawManifest> = {}): RawManifest {
+const SOURCE = { name: 'Lichess', url: 'https://lichess.example', license: 'CC0-1.0' };
+
+const MATES = {
+	slug: 'mates',
+	name: 'Mates',
+	group: 'tactics',
+	sets: [
+		{ slug: 'm1', name: 'Mate in 1', count: 2, file: 'mates/m1.jsonl' },
+		{ slug: 'm2', name: 'Mate in 2', count: 1, file: 'mates/m2.jsonl' }
+	]
+};
+
+function manifest(overrides: Partial<RawManifest> = {}): RawManifest {
 	return {
-		provider,
-		name: provider.toUpperCase(),
-		url: `https://${provider}.example`,
-		license: 'CC0-1.0',
 		groups: [{ slug: 'tactics', name: 'Taktik' }],
-		collections: [
-			{
-				slug: 'mates',
-				name: 'Mates',
-				group: 'tactics',
-				sets: [
-					{ slug: 'm1', name: 'Mate in 1', mode: 'solve', count: 2, file: 'mates/m1.jsonl' },
-					{ slug: 'm2', name: 'Mate in 2', mode: 'solve', count: 1, file: 'mates/m2.jsonl' }
-				]
-			}
-		],
+		collections: [MATES],
 		...overrides
 	};
 }
 
 const SETS: Record<string, RawPuzzle[]> = {
-	'p/mates/m1.jsonl': [puzzle('p:a', { rating: 1200 }), puzzle('p:b', { rating: 900 })],
-	'p/mates/m2.jsonl': [puzzle('p:c', { rating: 1500, difficulty: 0, alternatives: [] })]
+	'mates/m1.jsonl': [puzzle('p:a', { rating: 1200 }), puzzle('p:b', { rating: 900 })],
+	'mates/m2.jsonl': [puzzle('p:c', { rating: 1500, difficulty: 0, alternatives: [] })]
 };
 
-function sessions(provider = 'p'): RawSessionFile {
+function sessions(): RawSessionFile {
 	return {
-		provider,
 		collection: 'mates',
 		total: 3,
 		sessions: [
 			{
 				number: 1,
 				puzzles: [
-					{ id: `${provider}:a`, set: 'm1' },
-					{ id: `${provider}:c`, set: 'm2' }
+					{ id: 'p:a', set: 'm1' },
+					{ id: 'p:c', set: 'm2' }
 				]
 			},
-			{ number: 2, puzzles: [{ id: `${provider}:b`, set: 'm1' }] }
+			{ number: 2, puzzles: [{ id: 'p:b', set: 'm1' }] }
 		]
 	};
 }
 
 function input(overrides: Partial<DatasetInput> = {}): DatasetInput {
 	return {
-		manifests: [manifest('p')],
-		readSet: (provider, file) => SETS[`${provider}/${file}`] ?? [],
+		source: SOURCE,
+		manifest: manifest(),
+		readSet: (file) => SETS[file] ?? [],
 		sessions: [sessions()],
 		...overrides
 	};
@@ -72,18 +71,11 @@ function input(overrides: Partial<DatasetInput> = {}): DatasetInput {
 describe('buildDataset', () => {
 	it('menyusun katalog dan berkas sesi dengan puzzle yang sudah diresolve', () => {
 		const { catalog, collections } = buildDataset(input());
-		expect(catalog.providers).toEqual([
-			{
-				slug: 'p',
-				name: 'P',
-				url: 'https://p.example',
-				license: 'CC0-1.0',
-				groups: [{ slug: 'tactics', name: 'Taktik' }]
-			}
-		]);
+		expect(catalog.version).toBe(DATASET_VERSION);
+		expect(catalog.source).toEqual(SOURCE);
+		expect(catalog.groups).toEqual([{ slug: 'tactics', name: 'Taktik' }]);
 		expect(catalog.collections).toEqual([
 			{
-				provider: 'p',
 				collection: 'mates',
 				name: 'Mates',
 				group: 'tactics',
@@ -95,7 +87,8 @@ describe('buildDataset', () => {
 			}
 		]);
 		expect(collections).toHaveLength(1);
-		// Field kosong dan nol dibuang seperti respons api.
+		expect(collections[0]).toMatchObject({ version: DATASET_VERSION, collection: 'mates' });
+		// Field kosong dan nol dibuang.
 		expect(collections[0].sessions[0]).toEqual([
 			{ ...puzzle('p:a'), rating: 1200, set: 'm1' },
 			{ ...puzzle('p:c'), rating: 1500, set: 'm2' }
@@ -103,24 +96,23 @@ describe('buildDataset', () => {
 	});
 
 	it('rentang rating dihilangkan bila ada puzzle tanpa rating', () => {
-		const readSet = (provider: string, file: string) =>
-			file === 'mates/m2.jsonl' ? [puzzle('p:c')] : input().readSet(provider, file);
+		const readSet = (file: string) =>
+			file === 'mates/m2.jsonl' ? [puzzle('p:c')] : input().readSet(file);
 		const { catalog } = buildDataset(input({ readSet }));
 		expect(catalog.collections[0].sessions[0]).toEqual({ number: 1, count: 2 });
 	});
 
-	it('provider diurutkan per byte dan provider tanpa sesi tidak ikut', () => {
-		const { catalog } = buildDataset({
-			manifests: [manifest('p'), manifest('o'), manifest('Z')],
-			readSet: (provider, file) =>
-				(SETS[`p/${file}`] ?? []).map((item) => ({
-					...item,
-					id: item.id.replace('p:', `${provider}:`)
-				})),
-			sessions: [sessions('p'), sessions('o')]
-		});
-		expect(catalog.providers.map((p) => p.slug)).toEqual(['o', 'p']);
-		expect(catalog.collections.map((c) => c.provider)).toEqual(['o', 'p']);
+	it('koleksi mengikuti urutan manifest dan koleksi tanpa sesi tidak ikut', () => {
+		const other = (slug: string) => ({ ...MATES, slug });
+		const sessionsOf = (collection: string) => ({ ...sessions(), collection });
+		const { catalog, collections } = buildDataset(
+			input({
+				manifest: manifest({ collections: [other('z'), other('a'), other('m')] }),
+				sessions: [sessionsOf('a'), sessionsOf('z')]
+			})
+		);
+		expect(catalog.collections.map((c) => c.collection)).toEqual(['z', 'a']);
+		expect(collections.map((c) => c.collection)).toEqual(['z', 'a']);
 	});
 
 	it.each([
@@ -167,36 +159,24 @@ describe('buildDataset', () => {
 		],
 		['total tidak cocok', input({ sessions: [{ ...sessions(), total: 4 }] }), /total 4/],
 		[
-			'koleksi sesi tidak ada di katalog',
+			'koleksi sesi tidak ada di manifest',
 			input({ sessions: [{ ...sessions(), collection: 'lain' }] }),
-			/tidak ada di katalog/
+			/tidak ada di manifest/
 		],
 		[
 			'grup koleksi tidak dikenal',
-			input({
-				manifests: [
-					manifest('p', {
-						collections: [{ ...manifest('p').collections[0], group: 'endgame' }]
-					})
-				]
-			}),
+			input({ manifest: manifest({ collections: [{ ...MATES, group: 'endgame' }] }) }),
 			/grup "endgame" tidak dikenal/
 		],
 		[
-			'mode set tidak didukung',
-			input({
-				manifests: [
-					manifest('p', {
-						collections: [
-							{
-								...manifest('p').collections[0],
-								sets: manifest('p').collections[0].sets.map((set) => ({ ...set, mode: 'play' }))
-							}
-						]
-					})
-				]
-			}),
-			/mode "play"/
+			'koleksi tercantum dua kali',
+			input({ manifest: manifest({ collections: [MATES, MATES] }) }),
+			/koleksi mates: tercantum dua kali/
+		],
+		[
+			'sesi koleksi tercantum dua kali',
+			input({ sessions: [sessions(), sessions()] }),
+			/sesi mates: tercantum dua kali/
 		]
 	])('menolak data bila %s', (_, data, message) => {
 		expect(() => buildDataset(data)).toThrow(message);
@@ -205,8 +185,6 @@ describe('buildDataset', () => {
 
 describe('collectionPath', () => {
 	it('meng-encode slug', () => {
-		expect(collectionPath('other-source', 'mate in 2')).toBe(
-			'sessions/other-source/mate%20in%202.json'
-		);
+		expect(collectionPath('mate in 2')).toBe('sessions/mate%20in%202.json');
 	});
 });

@@ -3,7 +3,7 @@
 
 import { buildDataset, type Dataset } from '#lib/puzzle/dataset.ts';
 import { buildRushPool, type RushPoolFile } from '#lib/rush/pool.ts';
-import { PROVIDER, type DatasetConfig } from './config.ts';
+import { SOURCE, type DatasetConfig } from './config.ts';
 import { buildLichess, LichessScan, type LichessBuild } from './lichess.ts';
 import { planLichess, planRush } from './plan.ts';
 import type { LichessRow, Reject } from './row.ts';
@@ -61,11 +61,12 @@ export function createBuilder(config: DatasetConfig): Builder {
 				return puzzles;
 			};
 			const sessions = lichess.manifest.collections.map((collection) =>
-				generateSessions(PROVIDER, collection, readSet, config.sessions)
+				generateSessions(collection, readSet, config.sessions)
 			);
 			const dataset = buildDataset({
-				manifests: [lichess.manifest],
-				readSet: (_provider, file) => readSet(file),
+				source: SOURCE,
+				manifest: lichess.manifest,
+				readSet,
 				sessions
 			});
 			const rush = buildRushPool(rushBuild.manifest, (file) => {

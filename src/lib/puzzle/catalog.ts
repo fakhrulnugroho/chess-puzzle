@@ -6,38 +6,30 @@ import type {
 	PracticeSessionCollection,
 	PracticeSessionInfo,
 	PuzzleGroup,
-	SessionGroupNode,
-	SessionProviderNode
+	SessionGroupNode
 } from '#lib/api/puzzle.ts';
-import { humanizeSlug } from '#lib/api/puzzle.ts';
+import { decodeRefParts, humanizeSlug } from '#lib/api/puzzle.ts';
 
-/** Satu koleksi diidentifikasi oleh slug provider dan slug koleksinya. */
+/** Satu koleksi diidentifikasi oleh slug-nya. */
 export interface CollectionRef {
-	provider: string;
 	collection: string;
 }
 
 /**
- * Ref koleksi ke nilai query `?k=`, mis. `lichess/alekhine-defense`. Tiap bagian di-encode,
- * sama seperti `formatSessionRef`.
+ * Ref koleksi ke nilai query `?k=`, mis. `alekhine-defense`. Slug di-encode, sama seperti
+ * `formatSessionRef`.
  */
-export function formatCollectionRef({ provider, collection }: CollectionRef): string {
-	return [provider, collection].map((part) => encodeURIComponent(part)).join('/');
+export function formatCollectionRef({ collection }: CollectionRef): string {
+	return encodeURIComponent(collection);
 }
 
-/** Kebalikan `formatCollectionRef`; null bila formatnya salah atau decode gagal. */
+/**
+ * Kebalikan `formatCollectionRef`, juga untuk bentuk lama `lichess/<koleksi>`; null bila formatnya
+ * salah atau decode gagal.
+ */
 export function parseCollectionRef(value: string | null): CollectionRef | null {
-	const parts = value?.split('/') ?? [];
-	if (parts.length !== 2) return null;
-	let decoded: string[];
-	try {
-		decoded = parts.map((part) => decodeURIComponent(part));
-	} catch {
-		return null;
-	}
-	if (decoded.some((part) => part.trim() === '')) return null;
-	const [provider, collection] = decoded;
-	return { provider, collection };
+	const decoded = decodeRefParts(value, 1);
+	return decoded ? { collection: decoded[0] } : null;
 }
 
 export interface CollectionProgress {
@@ -110,33 +102,27 @@ export function blockIndexOf(number: number, count: number, size = SESSION_BLOCK
 
 export interface LocatedCollection {
 	collection: PracticeSessionCollection;
-	providerName: string;
+	/** Nama sumber data, mis. `Lichess`. */
+	sourceName: string;
 	/** Nama grup dan grup anaknya, dari akar, mis. `['Endgame', 'Benteng']`. */
 	groupNames: string[];
 }
 
-/** Mencari koleksi di katalog beserta nama provider dan jalur nama grupnya. */
+/** Mencari koleksi di katalog beserta nama sumber dan jalur nama grupnya. */
 export function locateCollection(
 	catalog: PracticeSessionCatalog,
 	ref: CollectionRef
 ): LocatedCollection | null {
-	const collection = catalog.collections.find(
-		(c) => c.provider === ref.provider && c.collection === ref.collection
-	);
+	const collection = catalog.collections.find((c) => c.collection === ref.collection);
 	if (!collection) return null;
-	const provider = catalog.providers?.find((p) => p.slug === collection.provider);
 	const groupNames: string[] = [];
-	let level: PuzzleGroup[] = provider?.groups ?? [];
+	let level: PuzzleGroup[] = catalog.groups ?? [];
 	for (const slug of (collection.group ?? '').split('.').filter(Boolean)) {
 		const group = level.find((g) => g.slug === slug);
 		groupNames.push(group?.name ?? humanizeSlug(slug));
 		level = group?.children ?? [];
 	}
-	return {
-		collection,
-		providerName: provider?.name ?? humanizeSlug(collection.provider),
-		groupNames
-	};
+	return { collection, sourceName: catalog.source.name, groupNames };
 }
 
 /** Huruf kecil tanpa diakritik, agar "Grünfeld" cocok dengan "grunfeld". */
@@ -148,16 +134,16 @@ const normalize = (text: string) =>
 		.trim();
 
 /**
- * Menyaring pohon katalog hasil `groupSessionCatalog` menurut nama koleksi. Grup dan provider
- * tanpa koleksi yang cocok dibuang, dan jumlah serta status aktif grup dihitung ulang. Query
- * kosong mengembalikan `providers` apa adanya.
+ * Menyaring pohon katalog hasil `groupSessionCatalog` menurut nama koleksi. Grup tanpa koleksi
+ * yang cocok dibuang, dan jumlah serta status aktif grup dihitung ulang. Query kosong mengembalikan
+ * `groups` apa adanya.
  */
 export function filterSessionCatalog(
-	providers: SessionProviderNode[],
+	groups: SessionGroupNode[],
 	query: string
-): SessionProviderNode[] {
+): SessionGroupNode[] {
 	const needle = normalize(query);
-	if (needle === '') return providers;
+	if (needle === '') return groups;
 	const matches = (collection: PracticeSessionCollection) =>
 		normalize(collection.name).includes(needle);
 
@@ -180,10 +166,7 @@ export function filterSessionCatalog(
 		});
 	}
 
-	return providers.flatMap((provider) => {
-		const groups = filterGroups(provider.groups);
-		return groups.length > 0 ? [{ ...provider, groups }] : [];
-	});
+	return filterGroups(groups);
 }
 
 function collectionsOf(group: SessionGroupNode): PracticeSessionCollection[] {

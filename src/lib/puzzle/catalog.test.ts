@@ -25,11 +25,9 @@ function collection(
 	slug: string,
 	name: string,
 	group: string,
-	sessions: PracticeSessionInfo[] = [session(1)],
-	provider = 'lichess'
+	sessions: PracticeSessionInfo[] = [session(1)]
 ): PracticeSessionCollection {
 	return {
-		provider,
 		collection: slug,
 		name,
 		group,
@@ -40,17 +38,10 @@ function collection(
 }
 
 const CATALOG: PracticeSessionCatalog = {
-	providers: [
-		{
-			slug: 'lichess',
-			name: 'Lichess',
-			url: 'https://lichess.org',
-			license: 'CC0-1.0',
-			groups: [
-				{ slug: 'opening', name: 'Pembukaan' },
-				{ slug: 'endgame', name: 'Endgame', children: [{ slug: 'rook', name: 'Benteng' }] }
-			]
-		}
+	source: { name: 'Lichess', url: 'https://lichess.org', license: 'CC0-1.0' },
+	groups: [
+		{ slug: 'opening', name: 'Pembukaan' },
+		{ slug: 'endgame', name: 'Endgame', children: [{ slug: 'rook', name: 'Benteng' }] }
 	],
 	active_run: null,
 	collections: [
@@ -63,16 +54,21 @@ const CATALOG: PracticeSessionCatalog = {
 
 describe('formatCollectionRef / parseCollectionRef', () => {
 	it('bolak-balik, termasuk slug dengan karakter khusus', () => {
-		const ref = { provider: 'other-source', collection: 'a/b c' };
+		const ref = { collection: 'a/b c' };
 		expect(parseCollectionRef(formatCollectionRef(ref))).toEqual(ref);
-		expect(formatCollectionRef({ provider: 'lichess', collection: 'alekhine' })).toBe(
-			'lichess/alekhine'
-		);
+		expect(formatCollectionRef({ collection: 'alekhine' })).toBe('alekhine');
 	});
 
-	it.each([null, '', 'lichess', 'lichess/', 'a/b/c', 'lichess/%E0%A4%A'])('menolak %s', (value) => {
-		expect(parseCollectionRef(value)).toBeNull();
+	it('membaca link lama berprefiks lichess', () => {
+		expect(parseCollectionRef('lichess/alekhine')).toEqual({ collection: 'alekhine' });
 	});
+
+	it.each([null, '', ' ', 'lichess/', 'a/b', 'a/b/c', '%E0%A4%A', 'lichess/%E0%A4%A'])(
+		'menolak %s',
+		(value) => {
+			expect(parseCollectionRef(value)).toBeNull();
+		}
+	);
 });
 
 describe('collectionProgress', () => {
@@ -144,25 +140,24 @@ describe('sessionBlocks / blockIndexOf', () => {
 });
 
 describe('locateCollection', () => {
-	it('memberi nama provider dan jalur nama grup', () => {
-		const found = locateCollection(CATALOG, { provider: 'lichess', collection: 'rook-endgame' });
+	it('memberi nama sumber dan jalur nama grup', () => {
+		const found = locateCollection(CATALOG, { collection: 'rook-endgame' });
 		expect(found?.collection.name).toBe('Rook Endgame');
-		expect(found?.providerName).toBe('Lichess');
+		expect(found?.sourceName).toBe('Lichess');
 		expect(found?.groupNames).toEqual(['Endgame', 'Benteng']);
 	});
 
 	it('null bila koleksi tidak ada', () => {
-		expect(locateCollection(CATALOG, { provider: 'lichess', collection: 'x' })).toBeNull();
+		expect(locateCollection(CATALOG, { collection: 'x' })).toBeNull();
 	});
 
-	it('memakai nama dari slug bila provider atau grup tidak dikenal', () => {
+	it('memakai nama dari slug bila grup tidak dikenal', () => {
 		const catalog: PracticeSessionCatalog = {
-			providers: [],
-			active_run: null,
-			collections: [collection('c', 'C', 'mate-tactics', [session(1)], 'my-source')]
+			...CATALOG,
+			groups: [],
+			collections: [collection('c', 'C', 'mate-tactics', [session(1)])]
 		};
-		const found = locateCollection(catalog, { provider: 'my-source', collection: 'c' });
-		expect(found?.providerName).toBe('My source');
+		const found = locateCollection(catalog, { collection: 'c' });
 		expect(found?.groupNames).toEqual(['Mate tactics']);
 	});
 });
@@ -176,24 +171,22 @@ describe('filterSessionCatalog', () => {
 
 	it('mencocokkan nama tanpa membedakan huruf besar dan diakritik', () => {
 		const result = filterSessionCatalog(tree, 'GRUNF');
-		expect(result).toHaveLength(1);
-		expect(result[0].groups.map((g) => g.name)).toEqual(['Pembukaan']);
-		expect(result[0].groups[0].collections.map((c) => c.collection)).toEqual(['grunfeld']);
-		expect(result[0].groups[0].collectionCount).toBe(1);
-		expect(result[0].groups[0].sessionCount).toBe(2);
+		expect(result.map((g) => g.name)).toEqual(['Pembukaan']);
+		expect(result[0].collections.map((c) => c.collection)).toEqual(['grunfeld']);
+		expect(result[0].collectionCount).toBe(1);
+		expect(result[0].sessionCount).toBe(2);
 	});
 
 	it('menyertakan grup anak dan menghitung ulang status aktif', () => {
-		const [provider] = filterSessionCatalog(tree, 'endgame');
-		const [endgame] = provider.groups;
+		const [endgame] = filterSessionCatalog(tree, 'endgame');
 		expect(endgame.collections.map((c) => c.collection)).toEqual(['pawn-endgame']);
 		expect(endgame.children.map((c) => c.name)).toEqual(['Benteng']);
 		expect(endgame.collectionCount).toBe(2);
 		expect(endgame.active).toBe(true);
 
 		const [pawnOnly] = filterSessionCatalog(tree, 'pawn');
-		expect(pawnOnly.groups[0].children).toEqual([]);
-		expect(pawnOnly.groups[0].active).toBe(false);
+		expect(pawnOnly.children).toEqual([]);
+		expect(pawnOnly.active).toBe(false);
 	});
 
 	it('kosong bila tidak ada yang cocok', () => {

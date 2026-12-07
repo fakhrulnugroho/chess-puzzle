@@ -1,28 +1,28 @@
-// Penyusun akhir data puzzle statis di `static/data/` dari manifest, isi set, dan sesi yang
-// dipilih `src/lib/build/`. Dipakai lewat `scripts/build-data.ts`; fungsinya murni agar bisa
-// dites. Ia menolak data yang tidak konsisten (jumlah tidak cocok, id ganda, sesi tidak urut),
-// jadi kesalahan pemilih puzzle tertangkap sebelum berkas ditulis.
+// Penyusun akhir data puzzle statis di `static/data/` dari koleksi, isi set, dan sesi yang dipilih
+// `src/lib/build/`. Dipakai lewat `scripts/build-data.ts`; fungsinya murni agar bisa dites. Ia
+// menolak data yang tidak konsisten (jumlah tidak cocok, id ganda, sesi tidak urut), jadi kesalahan
+// pemilih puzzle tertangkap sebelum berkas ditulis.
 
-import type { PracticeSessionProvider, PuzzleGroup, SessionPuzzle } from '#lib/api/puzzle.ts';
+import type { DataSource, PuzzleGroup, SessionPuzzle } from '#lib/api/puzzle.ts';
 
 /** Versi format berkas di `static/data/`; naikkan bila bentuknya berubah. */
-export const DATASET_VERSION = 1;
+export const DATASET_VERSION = 2;
 
 /** Path berkas katalog, relatif terhadap `static/data/`. */
 export const CATALOG_PATH = 'catalog.json';
 
 /** Path berkas sesi sebuah koleksi, relatif terhadap `static/data/`. */
-export function collectionPath(provider: string, collection: string): string {
-	return `sessions/${encodeURIComponent(provider)}/${encodeURIComponent(collection)}.json`;
+export function collectionPath(collection: string): string {
+	return `sessions/${encodeURIComponent(collection)}.json`;
 }
 
-// --- Masukan: manifest, set, dan sesi hasil pemilihan ---
+// --- Masukan: koleksi hasil seleksi, isi set, dan sesi ---
 
 export interface RawSet {
 	slug: string;
 	name: string;
-	mode: string;
 	count: number;
+	/** Kunci isi set di `DatasetInput.readSet`. */
 	file: string;
 }
 
@@ -33,17 +33,13 @@ export interface RawCollection {
 	sets: RawSet[];
 }
 
-/** Manifest satu provider: grup katalog, koleksi, dan set tiap koleksi. */
+/** Hasil seleksi: pohon grup katalog dan koleksi dalam urutan tampil. */
 export interface RawManifest {
-	provider: string;
-	name: string;
-	url: string;
-	license: string;
 	groups: PuzzleGroup[];
 	collections: RawCollection[];
 }
 
-/** Satu baris JSONL set puzzle. */
+/** Satu puzzle hasil konversi. */
 export interface RawPuzzle {
 	id: string;
 	fen: string;
@@ -55,16 +51,16 @@ export interface RawPuzzle {
 
 /** Pembagian puzzle satu koleksi ke sesi, menurut id dan set asal. */
 export interface RawSessionFile {
-	provider: string;
 	collection: string;
 	total: number;
 	sessions: { number: number; puzzles: { id: string; set: string }[] }[];
 }
 
 export interface DatasetInput {
-	manifests: RawManifest[];
-	/** Isi set dari `file` di manifest, relatif terhadap folder provider. */
-	readSet: (provider: string, file: string) => RawPuzzle[];
+	source: DataSource;
+	manifest: RawManifest;
+	/** Isi set menurut `file` di manifest. */
+	readSet: (file: string) => RawPuzzle[];
 	sessions: RawSessionFile[];
 }
 
@@ -79,7 +75,6 @@ export interface CatalogSession {
 }
 
 export interface CatalogCollection {
-	provider: string;
 	collection: string;
 	name: string;
 	/** Path slug grup, dipisah `.`. */
@@ -91,16 +86,16 @@ export interface CatalogCollection {
 /** `static/data/catalog.json`. */
 export interface CatalogFile {
 	version: number;
-	/** Hanya provider yang punya sesi, urut seperti katalog api. */
-	providers: PracticeSessionProvider[];
-	/** Urut seperti katalog puzzle: provider, lalu urutan koleksi di manifest-nya. */
+	source: DataSource;
+	/** Pohon grup dalam urutan tampil. */
+	groups: PuzzleGroup[];
+	/** Hanya koleksi yang punya sesi, dalam urutan manifest. */
 	collections: CatalogCollection[];
 }
 
-/** `static/data/sessions/<provider>/<collection>.json`. */
+/** `static/data/sessions/<collection>.json`. */
 export interface CollectionFile {
 	version: number;
-	provider: string;
 	collection: string;
 	/** Indeks ke-i adalah sesi nomor i + 1, puzzle dalam urutan main. */
 	sessions: SessionPuzzle[][];
@@ -113,7 +108,6 @@ export interface Dataset {
 
 const GROUP_SEP = '.';
 const MAX_GROUP_DEPTH = 2;
-const SUPPORTED_MODE = 'solve';
 
 /** Path semua grup; galat bila pohonnya tidak sah. */
 function groupPaths(groups: PuzzleGroup[]): Set<string> {
@@ -139,7 +133,7 @@ function groupPaths(groups: PuzzleGroup[]): Set<string> {
 	return paths;
 }
 
-/** Salinan puzzle dalam bentuk respons api: field kosong atau nol dibuang. */
+/** Salinan puzzle untuk berkas sesi: field kosong atau nol dibuang. */
 function toSessionPuzzle(puzzle: RawPuzzle, set: string): SessionPuzzle {
 	const out: SessionPuzzle = { id: puzzle.id, fen: puzzle.fen, moves: puzzle.moves, set };
 	if (puzzle.alternatives?.length) out.alternatives = puzzle.alternatives;
@@ -160,7 +154,6 @@ function ratingRange(puzzles: SessionPuzzle[]): Pick<CatalogSession, 'rating_min
 }
 
 interface LoadedCollection {
-	provider: string;
 	collection: RawCollection;
 	/** Slug set → (id → puzzle). */
 	sets: Map<string, Map<string, RawPuzzle>>;
@@ -172,69 +165,46 @@ interface LoadedCollection {
  * set yang disebutnya.
  */
 export function buildDataset(input: DatasetInput): Dataset {
-	// Urut byte seperti `fs.Glob` di api, bukan urutan locale.
-	const manifests = [...input.manifests].sort((a, b) =>
-		a.provider < b.provider ? -1 : a.provider > b.provider ? 1 : 0
-	);
+	const { manifest } = input;
+	const groups = groupPaths(manifest.groups ?? []);
 	const collections = new Map<string, LoadedCollection>();
-	const key = (provider: string, collection: string) => `${provider}/${collection}`;
 
-	for (const manifest of manifests) {
-		const where = `provider ${manifest.provider}`;
-		if (manifests.filter((m) => m.provider === manifest.provider).length > 1) {
-			throw new Error(`${where}: tercantum dua kali`);
+	for (const collection of manifest.collections) {
+		const where = `koleksi ${collection.slug}`;
+		if (collections.has(collection.slug)) throw new Error(`${where}: tercantum dua kali`);
+		if (!groups.has(collection.group)) {
+			throw new Error(`${where}: grup "${collection.group}" tidak dikenal`);
 		}
-		let groups: Set<string>;
-		try {
-			groups = groupPaths(manifest.groups ?? []);
-		} catch (error) {
-			throw new Error(`${where}: ${(error as Error).message}`, { cause: error });
-		}
-		for (const collection of manifest.collections) {
-			if (!groups.has(collection.group)) {
-				throw new Error(
-					`${where}, koleksi ${collection.slug}: grup "${collection.group}" tidak dikenal`
-				);
+		const sets = new Map<string, Map<string, RawPuzzle>>();
+		for (const set of collection.sets) {
+			const at = `set ${collection.slug}/${set.slug}`;
+			if (sets.has(set.slug)) throw new Error(`${at}: tercantum dua kali`);
+			const puzzles = input.readSet(set.file);
+			if (puzzles.length !== set.count) {
+				throw new Error(`${at}: manifest ${set.count} puzzle, berkas ${puzzles.length}`);
 			}
-			const sets = new Map<string, Map<string, RawPuzzle>>();
-			for (const set of collection.sets) {
-				const at = `${where}, set ${collection.slug}/${set.slug}`;
-				if (set.mode !== SUPPORTED_MODE)
-					throw new Error(`${at}: mode "${set.mode}" tidak didukung`);
-				if (sets.has(set.slug)) throw new Error(`${at}: tercantum dua kali`);
-				const puzzles = input.readSet(manifest.provider, set.file);
-				if (puzzles.length !== set.count) {
-					throw new Error(`${at}: manifest ${set.count} puzzle, berkas ${puzzles.length}`);
+			const byId = new Map<string, RawPuzzle>();
+			for (const puzzle of puzzles) {
+				if (!puzzle.id || !puzzle.fen || !puzzle.moves?.length) {
+					throw new Error(`${at}: puzzle tanpa id, fen, atau moves`);
 				}
-				const byId = new Map<string, RawPuzzle>();
-				for (const puzzle of puzzles) {
-					if (!puzzle.id || !puzzle.fen || !puzzle.moves?.length) {
-						throw new Error(`${at}: puzzle tanpa id, fen, atau moves`);
-					}
-					if (byId.has(puzzle.id)) throw new Error(`${at}: puzzle "${puzzle.id}" ganda`);
-					byId.set(puzzle.id, puzzle);
-				}
-				sets.set(set.slug, byId);
+				if (byId.has(puzzle.id)) throw new Error(`${at}: puzzle "${puzzle.id}" ganda`);
+				byId.set(puzzle.id, puzzle);
 			}
-			collections.set(key(manifest.provider, collection.slug), {
-				provider: manifest.provider,
-				collection,
-				sets
-			});
+			sets.set(set.slug, byId);
 		}
+		collections.set(collection.slug, { collection, sets });
 	}
 
 	const built = new Map<string, { entry: CatalogCollection; file: CollectionFile }>();
 	for (const raw of input.sessions) {
-		const where = `sesi ${raw.provider}/${raw.collection}`;
-		const loaded = collections.get(key(raw.provider, raw.collection));
-		if (!loaded) throw new Error(`${where}: koleksi tidak ada di katalog puzzle`);
-		if (built.has(key(raw.provider, raw.collection)))
-			throw new Error(`${where}: tercantum dua kali`);
+		const where = `sesi ${raw.collection}`;
+		const loaded = collections.get(raw.collection);
+		if (!loaded) throw new Error(`${where}: koleksi tidak ada di manifest`);
+		if (built.has(raw.collection)) throw new Error(`${where}: tercantum dua kali`);
 		if (raw.sessions.length === 0) throw new Error(`${where}: tidak ada sesi`);
 
 		const entry: CatalogCollection = {
-			provider: raw.provider,
 			collection: raw.collection,
 			name: loaded.collection.name,
 			group: loaded.collection.group,
@@ -243,7 +213,6 @@ export function buildDataset(input: DatasetInput): Dataset {
 		};
 		const file: CollectionFile = {
 			version: DATASET_VERSION,
-			provider: raw.provider,
 			collection: raw.collection,
 			sessions: []
 		};
@@ -277,29 +246,21 @@ export function buildDataset(input: DatasetInput): Dataset {
 		if (entry.total !== raw.total) {
 			throw new Error(`${where}: total ${raw.total}, sesi berisi ${entry.total} puzzle`);
 		}
-		built.set(key(raw.provider, raw.collection), { entry, file });
+		built.set(raw.collection, { entry, file });
 	}
 
-	const catalog: CatalogFile = { version: DATASET_VERSION, providers: [], collections: [] };
+	const catalog: CatalogFile = {
+		version: DATASET_VERSION,
+		source: input.source,
+		groups: manifest.groups,
+		collections: []
+	};
 	const files: CollectionFile[] = [];
-	for (const manifest of manifests) {
-		let hasSessions = false;
-		for (const collection of manifest.collections) {
-			const item = built.get(key(manifest.provider, collection.slug));
-			if (!item) continue;
-			hasSessions = true;
-			catalog.collections.push(item.entry);
-			files.push(item.file);
-		}
-		if (hasSessions) {
-			catalog.providers.push({
-				slug: manifest.provider,
-				name: manifest.name,
-				url: manifest.url,
-				license: manifest.license,
-				groups: manifest.groups
-			});
-		}
+	for (const collection of manifest.collections) {
+		const item = built.get(collection.slug);
+		if (!item) continue;
+		catalog.collections.push(item.entry);
+		files.push(item.file);
 	}
 	return { catalog, collections: files };
 }

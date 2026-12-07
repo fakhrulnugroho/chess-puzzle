@@ -14,8 +14,9 @@
 	import {
 		errorMessage,
 		groupSessionCatalog,
+		type DataSource,
 		type PracticeSessionCollection,
-		type SessionProviderNode
+		type SessionGroupNode
 	} from '#lib/api/puzzle.ts';
 	import {
 		collectionProgress,
@@ -23,7 +24,8 @@
 		formatCollectionRef
 	} from '#lib/puzzle/catalog.ts';
 
-	let providers = $state.raw<SessionProviderNode[] | null>(null);
+	let groups = $state.raw<SessionGroupNode[] | null>(null);
+	let source = $state.raw<DataSource | null>(null);
 	/** Daftar koleksi apa adanya dari katalog, untuk mencari nama koleksi run yang berjalan. */
 	let collections = $state.raw<PracticeSessionCollection[]>([]);
 	let error = $state<string | null>(null);
@@ -31,8 +33,7 @@
 	let query = $state('');
 
 	const searching = $derived(query.trim() !== '');
-	const shown = $derived(providers ? filterSessionCatalog(providers, query) : null);
-	const sources = $derived(providers?.filter((provider) => provider.url) ?? []);
+	const shown = $derived(groups ? filterSessionCatalog(groups, query) : null);
 
 	// Diambil di browser: $effect tidak berjalan saat prerender. `attempt` memicu muat ulang.
 	$effect(() => {
@@ -45,7 +46,8 @@
 			.then((sessions) => {
 				if (controller.signal.aborted) return;
 				collections = sessions.collections;
-				providers = groupSessionCatalog(sessions);
+				source = sessions.source;
+				groups = groupSessionCatalog(sessions);
 			})
 			.catch((err: unknown) => {
 				if (controller.signal.aborted) return;
@@ -57,8 +59,8 @@
 	const formatCount = (count: number) => count.toLocaleString('id-ID');
 
 	/** Nama koleksi run dari katalog, agar kartu atas memakai nama yang sama dengan daftar. */
-	const runCollectionName = (run: { provider: string; collection: string }) =>
-		collections.find((c) => c.provider === run.provider && c.collection === run.collection)?.name;
+	const runCollectionName = (run: { collection: string }) =>
+		collections.find((c) => c.collection === run.collection)?.name;
 
 	/** Ringkasan baris koleksi: kemajuan bila sudah dimulai, ukuran koleksi bila belum. */
 	function collectionMeta(collection: PracticeSessionCollection) {
@@ -145,12 +147,12 @@
 				<span>Coba lagi</span>
 			</button>
 		</div>
-	{:else if !providers || !shown}
+	{:else if !groups || !shown}
 		<p class="flex items-center gap-2 text-fg-muted" aria-live="polite">
 			<LoaderCircle class="size-4 animate-spin" aria-hidden="true" />
 			<span>Memuat daftar sesi…</span>
 		</p>
-	{:else if providers.length === 0}
+	{:else if groups.length === 0}
 		<p class="text-fg-muted">Belum ada sesi latihan yang tersedia.</p>
 	{:else}
 		<!-- Tombol hapus bawaan WebKit disembunyikan: warnanya tidak ikut token dan targetnya terlalu kecil. -->
@@ -188,76 +190,65 @@
 			</p>
 		{/if}
 
-		<div class="flex flex-col gap-8">
-			{#each shown as provider (provider.slug)}
-				<!-- Nama provider baru berguna bila provider lebih dari satu; sumbernya tetap ada di footer. -->
-				<div class="flex flex-col gap-3" role="group" aria-label={provider.name}>
-					{#if providers.length > 1}
-						<h2 class="text-lg font-bold tracking-tight">{provider.name}</h2>
-					{/if}
-					{#each provider.groups as group (group.path)}
-						<!-- Tanpa overflow-hidden agar header grup bisa sticky saat daftar koleksinya digulir. -->
-						<!-- Saat mencari, semua grup yang cocok dibuka agar hasilnya langsung terlihat. Grup
-							 dengan latihan berjalan tidak dibuka otomatis: kartu di atas sudah memberi jalan
-							 lanjut, dan daftar panjangnya akan mengubur grup lain. -->
-						<details
-							open={searching}
-							class="group/section rounded-xl border border-border bg-surface-raised"
-						>
-							<summary
-								class="sticky top-[calc(var(--app-header-h)+1px+env(safe-area-inset-top))] z-10 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3 group-open/section:rounded-b-none group-open/section:border-b group-open/section:border-border [&::-webkit-details-marker]:hidden"
-							>
-								<span class="min-w-0">
-									<span class="block font-semibold">{group.name}</span>
-									<span class="block text-sm text-fg-muted">
-										{formatCount(group.collectionCount)} koleksi
-									</span>
-								</span>
-								<span class="flex shrink-0 items-center gap-2">
-									{#if group.active}{@render runningBadge()}{/if}
-									<ChevronDown
-										class="size-5 text-fg-muted transition-transform group-open/section:rotate-180"
-										aria-hidden="true"
-									/>
-								</span>
-							</summary>
-							{#if group.collections.length > 0}
-								<ul>
-									{#each group.collections as collection (collection.collection)}
-										{@render collectionItem(collection)}
-									{/each}
-								</ul>
-							{/if}
-							{#each group.children as child (child.path)}
-								<h3
-									class="flex min-h-9 items-center justify-between gap-2 border-t border-border bg-surface px-4 py-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase"
-								>
-									{child.name}
-									{#if child.active}{@render runningBadge()}{/if}
-								</h3>
-								<ul>
-									{#each child.collections as collection (collection.collection)}
-										{@render collectionItem(collection)}
-									{/each}
-								</ul>
+		<div class="flex flex-col gap-3">
+			{#each shown as group (group.path)}
+				<!-- Tanpa overflow-hidden agar header grup bisa sticky saat daftar koleksinya digulir. -->
+				<!-- Saat mencari, semua grup yang cocok dibuka agar hasilnya langsung terlihat. Grup
+						 dengan latihan berjalan tidak dibuka otomatis: kartu di atas sudah memberi jalan
+						 lanjut, dan daftar panjangnya akan mengubur grup lain. -->
+				<details
+					open={searching}
+					class="group/section rounded-xl border border-border bg-surface-raised"
+				>
+					<summary
+						class="sticky top-[calc(var(--app-header-h)+1px+env(safe-area-inset-top))] z-10 flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-xl bg-surface-raised px-4 py-3 group-open/section:rounded-b-none group-open/section:border-b group-open/section:border-border [&::-webkit-details-marker]:hidden"
+					>
+						<span class="min-w-0">
+							<span class="block font-semibold">{group.name}</span>
+							<span class="block text-sm text-fg-muted">
+								{formatCount(group.collectionCount)} koleksi
+							</span>
+						</span>
+						<span class="flex shrink-0 items-center gap-2">
+							{#if group.active}{@render runningBadge()}{/if}
+							<ChevronDown
+								class="size-5 text-fg-muted transition-transform group-open/section:rotate-180"
+								aria-hidden="true"
+							/>
+						</span>
+					</summary>
+					{#if group.collections.length > 0}
+						<ul>
+							{#each group.collections as collection (collection.collection)}
+								{@render collectionItem(collection)}
 							{/each}
-						</details>
+						</ul>
+					{/if}
+					{#each group.children as child (child.path)}
+						<h3
+							class="flex min-h-9 items-center justify-between gap-2 border-t border-border bg-surface px-4 py-1.5 text-xs font-semibold tracking-wide text-fg-muted uppercase"
+						>
+							{child.name}
+							{#if child.active}{@render runningBadge()}{/if}
+						</h3>
+						<ul>
+							{#each child.collections as collection (collection.collection)}
+								{@render collectionItem(collection)}
+							{/each}
+						</ul>
 					{/each}
-				</div>
+				</details>
 			{/each}
 		</div>
 
-		{#if sources.length > 0}
+		{#if source}
 			<p class="text-xs text-fg-muted">
 				Sumber puzzle:
-				{#each sources as provider, index (provider.slug)}
-					{#if index > 0},{/if}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- tautan eksternal ke sumber data -->
-					<a href={provider.url} target="_blank" rel="noopener noreferrer" class="underline">
-						{provider.name}
-					</a>
-					({provider.license})
-				{/each}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- tautan eksternal ke sumber data -->
+				<a href={source.url} target="_blank" rel="noopener noreferrer" class="underline">
+					{source.name}
+				</a>
+				({source.license})
 			</p>
 		{/if}
 	{/if}
