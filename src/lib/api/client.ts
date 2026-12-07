@@ -1,0 +1,37 @@
+import { asset } from '$app/paths';
+import { createDataFiles } from '#lib/data/files.ts';
+import { createLocalPracticeApi } from '#lib/practice/local.ts';
+import { createLocalPuzzleApi } from '#lib/puzzle/local.ts';
+import { createLocalRushApi } from '#lib/rush/local.ts';
+import { RUSH_POOL_PATH, type RushPoolFile } from '#lib/rush/pool.ts';
+import { puzzleDb } from '#lib/storage/db.ts';
+
+// Instans API untuk aplikasi; hanya dipanggil dari browser, bukan saat prerender.
+
+/** Berkas `static/data/`, dimuat sekali dan dipakai bersama katalog latihan dan Puzzle Rush. */
+const dataFiles = createDataFiles({
+	fetch: (input, init) => fetch(input, init),
+	// Tipe `asset` hanya menerima nama berkas static yang diketahui; path data dibentuk dari slug.
+	url: (path) => asset(`data/${path}` as Parameters<typeof asset>[0])
+});
+
+/**
+ * Run latihan di IndexedDB perangkat. `getStats` katalog sesi membaca run ini, jadi keduanya
+ * dirakit bersama; `getSession` dipanggil lewat fungsi karena `puzzleApi` dibuat sesudahnya.
+ */
+export const practiceApi = createLocalPracticeApi({
+	db: puzzleDb,
+	getSession: (ref) => puzzleApi.getSession(ref)
+});
+
+/** Katalog, sesi, dan puzzle dari `static/data/`, dengan status latihan dari `practiceApi`. */
+export const puzzleApi = createLocalPuzzleApi({
+	files: dataFiles,
+	getStats: () => practiceApi.getStats()
+});
+
+/** Puzzle Rush: tangga dari `static/data/rush.json`, run selesai di IndexedDB. */
+export const puzzleRushApi = createLocalRushApi({
+	db: puzzleDb,
+	loadPool: () => dataFiles.load<RushPoolFile>(RUSH_POOL_PATH)
+});

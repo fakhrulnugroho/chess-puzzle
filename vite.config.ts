@@ -1,0 +1,87 @@
+import { defineConfig } from 'vitest/config';
+import tailwindcss from '@tailwindcss/vite';
+import adapter from '@sveltejs/adapter-static';
+import { withPwa } from '@vite-pwa/sveltekit';
+
+// Warna latar dan status bar saat aplikasi dibuka dari home screen. Samakan dengan
+// --color-surface pada mode gelap di src/routes/layout.css.
+const APP_BACKGROUND = '#09090b';
+
+export default defineConfig({
+	plugins: [
+		tailwindcss(),
+		// withPwa menjalankan sveltekit() sendiri sekaligus membuat manifest dan service worker.
+		withPwa(
+			{
+				compilerOptions: {
+					// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+					runes: ({ filename }) =>
+						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				},
+				adapter: adapter()
+			},
+			{
+				registerType: 'prompt',
+				// Service worker didaftarkan dari src/lib/components/ReloadPrompt.svelte.
+				injectRegister: false,
+				// Base Vite dari SvelteKit relatif (`./`), sehingga sw.js didaftarkan relatif terhadap
+				// halaman dan 404 di rute bertingkat seperti /puzzle/latihan. Aplikasi selalu di root.
+				base: '/',
+				// Berkas koleksi terbesar di static/data hampir 2 MB, batas bawaan Workbox; beri ruang
+				// untuk rebuild data. Berkas yang melewatinya membuat build gagal, bukan dilewati diam-diam.
+				maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+				generateSW: {
+					// Pola client/** default ditambah .ogg agar suara (static/sounds) ikut precache dan
+					// berbunyi saat offline. Pola prerendered/** tetap ditambahkan @vite-pwa/sveltekit.
+					// Data puzzle (static/data, dibuat `yarn build-data`) juga di-precache agar semua
+					// koleksi bisa dimainkan offline sejak aplikasi pertama dibuka.
+					globPatterns: [
+						'client/**/*.{js,css,ico,png,svg,webp,webmanifest,ogg}',
+						'client/data/**/*.json'
+					],
+					// Halaman prerender tidak berbeda per query (mis. /puzzle/latihan?sesi=…), jadi query
+					// diabaikan saat mencocokkan precache. Tanpa ini navigasinya jatuh ke fallback beranda.
+					ignoreURLParametersMatching: [/.*/]
+				},
+				manifest: {
+					id: '/',
+					name: 'Chess Puzzle',
+					short_name: 'Puzzle',
+					description: 'Latihan puzzle catur harian.',
+					lang: 'id',
+					start_url: '/',
+					scope: '/',
+					display: 'standalone',
+					orientation: 'portrait',
+					theme_color: APP_BACKGROUND,
+					background_color: APP_BACKGROUND,
+					icons: [
+						{ src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
+						{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+						{ src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+						{
+							src: 'maskable-icon-512x512.png',
+							sizes: '512x512',
+							type: 'image/png',
+							purpose: 'maskable'
+						}
+					]
+				}
+			}
+		)
+	],
+	test: {
+		expect: { requireAssertions: true },
+		projects: [
+			{
+				extends: './vite.config.ts',
+				test: {
+					name: 'server',
+					environment: 'node',
+					include: ['src/**/*.{test,spec}.{js,ts}'],
+					exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
+				}
+			}
+		]
+	}
+});

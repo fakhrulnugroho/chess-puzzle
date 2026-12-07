@@ -1,0 +1,17 @@
+Berkas suara di folder ini diambil dari paket "Interface Sounds" (1.0) buatan Kenney
+(www.kenney.nl), diunduh dari https://opengameart.org/content/interface-sounds.
+
+Lisensi: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+Pemetaan ke berkas asli:
+  move.ogg      <- drop_002.ogg
+  capture.ogg   <- drop_004.ogg
+  check.ogg     <- glass_001.ogg
+  promote.ogg   <- maximize_003.ogg
+  win.ogg       <- confirmation_002.ogg
+  loss.ogg      <- minimize_001.ogg
+  draw.ogg      <- pluck_002.ogg
+  low-time.ogg  <- bong_001.ogg
+  error.ogg     <- error_004.ogg
+  solved.ogg    <- confirmation_004.ogg

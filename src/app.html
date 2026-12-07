@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="text-scale" content="scale" />
+		<meta name="description" content="Latihan puzzle catur harian." />
+
+		<!-- Warna status bar & UI browser. Samakan dengan --surface di src/routes/layout.css. -->
+		<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+
+		<!-- PWA: manifest dibuat saat build oleh @vite-pwa/sveltekit (vite.config.ts). -->
+		<link rel="manifest" href="%sveltekit.assets%/manifest.webmanifest" />
+		<link rel="icon" href="%sveltekit.assets%/favicon.ico" sizes="48x48" />
+		<link rel="icon" href="%sveltekit.assets%/icon.svg" sizes="any" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon-180x180.png" />
+
+		<!-- Tampilan layar penuh saat dibuka dari home screen iOS. -->
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-title" content="Chess" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+		<!--
+			Tawaran install Chromium bisa muncul sebelum hydration selesai, jadi ditangkap di sini lalu
+			diambil src/lib/install.svelte.ts. preventDefault menahan mini-infobar bawaan browser.
+		-->
+		<script>
+			addEventListener('beforeinstallprompt', function (event) {
+				event.preventDefault();
+				window.__installPrompt = event;
+			});
+		</script>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

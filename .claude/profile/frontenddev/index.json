@@ -1,0 +1,11 @@
+{
+  "plugin": "frontenddev",
+  "project": "chess-puzzle",
+  "stack": "sveltekit",
+  "platform": "SvelteKit",
+  "framework": "SvelteKit 3.4 + Svelte 5.60",
+  "source_root": "src",
+  "workspace": "single",
+  "target_app": "",
+  "commit_convention": "<type>: <deskripsi Bahasa Indonesia, huruf kecil> — type: feat | fix | refactor | docs; tanpa scope; nomor PR opsional di akhir `(#n)`"
+}
