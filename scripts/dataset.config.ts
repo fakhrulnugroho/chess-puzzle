@@ -1,5 +1,7 @@
-// Semua masukan dan aturan seleksi data puzzle: dump Lichess yang dipin, katalog, level, opening,
-// jatah per koleksi, pembagian sesi, dan pool Puzzle Rush. `yarn build-data` membaca berkas ini.
+// Semua masukan dan aturan seleksi data puzzle: dump Lichess yang dipin, band rating, katalog,
+// filter kualitas, opening, jatah per koleksi dan band, pembagian sesi, dan pool Puzzle Rush.
+// `yarn build-data` membaca berkas ini; `yarn build-data --report-only` mencetak stok per band
+// untuk menentukan jatahnya.
 //
 // Untuk pindah ke dump yang lebih baru atau mengubah aturan: ubah berkas ini, jalankan
 // `yarn build-data`, periksa diff `static/data/`, lalu commit semuanya bersama.
@@ -50,27 +52,6 @@ export const config: DatasetConfig = {
 			}
 		],
 
-		// keepOnly dan levels masih dipakai build lama; keduanya diganti quality dan band di tahap 1b.
-		// Puzzle yang tidak memenuhi semua syarat ini dibuang: harus di rentang rating dan sudah mapan
-		// (deviasi rating rendah, populer, banyak dimainkan).
-		keepOnly: {
-			rating: { min: 1500, max: 2100 },
-			maxRatingDeviation: 80,
-			minPopularity: 85,
-			minPlays: 1000
-		},
-
-		// Level kesulitan. Setiap puzzle mendapat difficulty = nomor levelnya. Middlegame dan endgame
-		// punya satu set per level. Level harus bersambung tanpa celah dan menutup keepOnly.rating
-		// persis; paling banyak 5 level.
-		levels: [
-			{ set: 'level-1', name: 'Level 1', rating: { min: 1500, max: 1619 } },
-			{ set: 'level-2', name: 'Level 2', rating: { min: 1620, max: 1739 } },
-			{ set: 'level-3', name: 'Level 3', rating: { min: 1740, max: 1859 } },
-			{ set: 'level-4', name: 'Level 4', rating: { min: 1860, max: 1979 } },
-			{ set: 'level-5', name: 'Level 5', rating: { min: 1980, max: 2100 } }
-		],
-
 		// Puzzle bertema "opening": satu koleksi per opening, dengan satu set per warna pemain.
 		// Warna pemain adalah sisi yang TIDAK jalan di FEN sumber, karena langkah pertama di dump
 		// adalah langkah lawan.
@@ -81,17 +62,17 @@ export const config: DatasetConfig = {
 				black: { set: 'as-black', name: 'Sebagai Hitam' }
 			},
 
-			// Opening diperingkat menurut jumlah puzzle yang lolos keepOnly (dua warna digabung); kalau
-			// sama, urut slug. Hanya takeTop teratas yang diimpor, dalam urutan peringkat. Laporan
-			// build mencetak beberapa opening tepat di bawah batas untuk dicek saat dump diperbarui.
-			takeTop: 50,
+			// Opening diperingkat menurut jumlah puzzle yang lolos quality di semua band (dua warna
+			// digabung); kalau sama, urut slug. Hanya takeTop teratas yang diimpor, dalam urutan
+			// peringkat, dan daftarnya sama untuk semua band. Laporan build mencetak beberapa opening
+			// tepat di bawah batas untuk dicek saat dump diperbarui.
+			takeTop: 20,
 
-			// Jatah puzzle per warna menurut peringkat. Kalau stoknya kurang, diambil seadanya.
+			// Jatah puzzle per warna di setiap band menurut peringkat. Kalau stok sebuah band kurang,
+			// diambil seadanya; band tanpa puzzle tidak punya sesi untuk opening itu.
 			tiers: [
-				{ from: 1, to: 10, perColour: 500 },
-				{ from: 11, to: 25, perColour: 250 },
-				{ from: 26, to: 40, perColour: 100 },
-				{ from: 41, to: 50, perColour: 50 }
+				{ from: 1, to: 10, perColourPerBand: 100 },
+				{ from: 11, to: 20, perColourPerBand: 50 }
 			],
 
 			// Family yang dibuang sebelum peringkat dihitung. "generic" bukan opening yang bisa
@@ -278,11 +259,12 @@ export const config: DatasetConfig = {
 			]
 		},
 
-		// Puzzle bertema "middlegame": satu koleksi yang mencampur semua motif, dengan jatah per level.
-		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perLevel: 1000 },
+		// Puzzle bertema "middlegame": satu koleksi yang mencampur semua motif, dengan jatah per band.
+		// Middlegame dan endgame punya satu set, "all".
+		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perBand: 1000 },
 
 		// Puzzle bertema "endgame": satu koleksi per jenis materi, ditentukan oleh theme endgame dari
-		// Lichess, dengan jatah per level. Puzzle yang punya theme beberapa koleksi masuk ke koleksi
+		// Lichess, dengan jatah per band. Puzzle yang punya theme beberapa koleksi masuk ke koleksi
 		// yang ditulis lebih dulu, jadi materi terberat ditulis paling atas. "rest" menampung puzzle
 		// endgame tanpa theme koleksi lain (materi campuran); harus ada tepat satu.
 		endgames: {
@@ -291,33 +273,33 @@ export const config: DatasetConfig = {
 				{
 					slug: 'queen-rook-endgame',
 					name: 'Queen and Rook Endgame',
-					perLevel: 100,
+					perBand: 100,
 					themes: ['queenRookEndgame']
 				},
-				{ slug: 'queen-endgame', name: 'Queen Endgame', perLevel: 100, themes: ['queenEndgame'] },
-				{ slug: 'rook-endgame', name: 'Rook Endgame', perLevel: 100, themes: ['rookEndgame'] },
+				{ slug: 'queen-endgame', name: 'Queen Endgame', perBand: 100, themes: ['queenEndgame'] },
+				{ slug: 'rook-endgame', name: 'Rook Endgame', perBand: 100, themes: ['rookEndgame'] },
 				{
 					slug: 'bishop-endgame',
 					name: 'Bishop Endgame',
-					perLevel: 100,
+					perBand: 100,
 					themes: ['bishopEndgame']
 				},
 				{
 					slug: 'knight-endgame',
 					name: 'Knight Endgame',
-					perLevel: 100,
+					perBand: 100,
 					themes: ['knightEndgame']
 				},
-				{ slug: 'pawn-endgame', name: 'Pawn Endgame', perLevel: 100, themes: ['pawnEndgame'] },
-				{ slug: 'mixed-endgame', name: 'Mixed Endgame', perLevel: 100, themes: 'rest' }
+				{ slug: 'pawn-endgame', name: 'Pawn Endgame', perBand: 100, themes: ['pawnEndgame'] },
+				{ slug: 'mixed-endgame', name: 'Mixed Endgame', perBand: 100, themes: 'rest' }
 			]
 		}
 	},
 
-	// Puzzle sebuah koleksi diurut rating lalu ID, lalu dipotong per size, jadi sesi 1 berisi puzzle
-	// termudah dan tiap sesi berikutnya sama atau lebih sulit. Sisa yang kurang dari minLast digabung
-	// ke sesi sebelumnya. Hasil latihan merujuk sesi menurut nomornya, jadi mengubah size mengacak
-	// isi sesi dan memutus riwayat.
+	// Puzzle sebuah koleksi di satu band diurut rating lalu ID, lalu dipotong per size, jadi sesi 1
+	// berisi puzzle termudah di band itu dan tiap sesi berikutnya sama atau lebih sulit. Sisa yang
+	// kurang dari minLast digabung ke sesi sebelumnya. Hasil latihan merujuk sesi menurut koleksi,
+	// band, dan nomornya, jadi mengubah size mengacak isi sesi dan memutus riwayat.
 	sessions: { size: 10, minLast: 5 },
 
 	// Pool Puzzle Rush, dibaca dari dump yang sama.

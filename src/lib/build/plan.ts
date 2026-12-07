@@ -1,6 +1,6 @@
 // Memeriksa dan mengindeks konfigurasi sebelum dump dibaca, supaya konfigurasi yang salah gagal
 // cepat dengan pesan yang menunjuk kuncinya. Hanya kesalahan yang nyata yang diperiksa di sini;
-// hasil akhirnya masih diperiksa lagi oleh `buildDataset` dan `buildRushPool`.
+// hasil akhirnya masih diperiksa lagi oleh `buildBandDataset` dan `buildRushPool`.
 
 import type { PuzzleGroup } from '#lib/api/puzzle.ts';
 import { RUSH_MODE_IDS, type RushMode } from '#lib/api/puzzle-rush.ts';
@@ -16,7 +16,6 @@ import type {
 } from './config.ts';
 import { fields, keep, slugify, type LichessRow } from './row.ts';
 
-const MAX_LEVELS = 5;
 const GROUP_SEP = '.';
 const MAX_GROUP_DEPTH = 2;
 
@@ -74,17 +73,15 @@ export interface PhaseCollection {
 	group: string;
 	slug: string;
 	name: string;
-	perLevel: number;
+	perBand: number;
 }
 
 export interface LichessPlan {
-	filter: KeepFilter;
-	levels: RatingRange[];
-	/** Set tiap level, searah dengan `levels`. */
-	levelSets: SetRule[];
+	/** Band rating beserta filter kualitasnya. */
+	bands: BandPlan;
 	/** Set tiap warna pemain, diindeks `WHITE` dan `BLACK`. */
 	colours: [SetRule, SetRule];
-	/** Jatah per warna tiap peringkat; indeks 0 adalah peringkat 1. */
+	/** Jatah per warna per band tiap peringkat; indeks 0 adalah peringkat 1. */
 	perColour: number[];
 	openingGroup: string;
 	groups: PuzzleGroup[];
@@ -103,14 +100,13 @@ export interface LichessPlan {
 	rest: number;
 }
 
-export function planLichess(rules: LichessRules): LichessPlan {
+export function planLichess(rules: LichessRules, bandRules: BandRules): LichessPlan {
 	const at = 'lichess';
 	if (!rules.version) throw new Error(`${at}.version kosong`);
 	if (!/^[0-9a-f]{64}$/.test(rules.sha256))
 		throw new Error(`${at}.sha256 bukan sha256 heksadesimal`);
 	const positions = groupPositions(rules.catalogGroups);
-	checkFilter(`${at}.keepOnly`, rules.keepOnly);
-	const { levels, levelSets } = planLevels(rules);
+	const bands = planBands(bandRules, rules.quality);
 
 	for (const [key, group] of [
 		['openings.group', rules.openings.group],
@@ -144,9 +140,7 @@ export function planLichess(rules: LichessRules): LichessPlan {
 	}
 
 	const plan: LichessPlan = {
-		filter: rules.keepOnly,
-		levels,
-		levelSets,
+		bands,
 		colours: [white, black],
 		perColour: planTiers(rules),
 		openingGroup: rules.openings.group,
@@ -200,11 +194,11 @@ export function planLichess(rules: LichessRules): LichessPlan {
 	});
 
 	claim('middlegame', rules.middlegame.slug);
-	checkPhase(at, 'middlegame', rules.middlegame.name, rules.middlegame.perLevel);
+	checkPhase(at, 'middlegame', rules.middlegame.name, rules.middlegame.perBand);
 	rules.endgames.list.forEach((endgame, i) => {
 		const where = `endgames.list[${i}]`;
 		claim(where, endgame.slug);
-		checkPhase(at, where, endgame.name, endgame.perLevel);
+		checkPhase(at, where, endgame.name, endgame.perBand);
 		if (endgame.themes === 'rest') {
 			if (plan.rest >= 0) {
 				throw new Error(
@@ -230,51 +224,11 @@ export function planLichess(rules: LichessRules): LichessPlan {
 	return plan;
 }
 
-function checkPhase(at: string, key: string, name: string, perLevel: number) {
+function checkPhase(at: string, key: string, name: string, perBand: number) {
 	if (!name) throw new Error(`${at}.${key}.name kosong`);
-	if (!Number.isInteger(perLevel) || perLevel < 1) {
-		throw new Error(`${at}.${key}.perLevel minimal 1, dapat ${perLevel}`);
+	if (!Number.isInteger(perBand) || perBand < 1) {
+		throw new Error(`${at}.${key}.perBand minimal 1, dapat ${perBand}`);
 	}
-}
-
-/** Level harus bersambung tanpa celah atau tumpang tindih dan menutup `keepOnly.rating` persis. */
-function planLevels(rules: LichessRules) {
-	const { levels: list, keepOnly } = rules;
-	if (list.length === 0 || list.length > MAX_LEVELS) {
-		throw new Error(
-			`lichess.levels harus berisi 1 sampai ${MAX_LEVELS} level, dapat ${list.length}`
-		);
-	}
-	const levels: RatingRange[] = [];
-	const levelSets: SetRule[] = [];
-	const seen = new Set<string>();
-	let next = keepOnly.rating.min;
-	list.forEach((level, i) => {
-		const at = `lichess.levels[${i}]`;
-		if (!level.set || level.set !== slugify(level.set)) {
-			throw new Error(`${at}.set "${level.set}" bukan slug yang sah`);
-		}
-		if (seen.has(level.set)) throw new Error(`${at}.set "${level.set}" tercantum dua kali`);
-		if (!level.name) throw new Error(`${at}.name kosong`);
-		if (level.rating.min !== next) {
-			throw new Error(
-				`${at}.rating.min harus ${next}, tepat sesudah level sebelumnya (atau keepOnly.rating.min), dapat ${level.rating.min}`
-			);
-		}
-		if (level.rating.max < level.rating.min) {
-			throw new Error(`${at}.rating.max ${level.rating.max} di bawah min ${level.rating.min}`);
-		}
-		seen.add(level.set);
-		levels.push(level.rating);
-		levelSets.push({ set: level.set, name: level.name });
-		next = level.rating.max + 1;
-	});
-	if (next - 1 !== keepOnly.rating.max) {
-		throw new Error(
-			`lichess.levels berakhir di ${next - 1}, keepOnly.rating.max ${keepOnly.rating.max}`
-		);
-	}
-	return { levels, levelSets };
 }
 
 /** Tier harus menutup peringkat 1 sampai `takeTop` berurutan. */
@@ -291,10 +245,10 @@ function planTiers(rules: LichessRules): number[] {
 			throw new Error(`${at}.from harus ${perColour.length + 1}, tepat sesudah tier sebelumnya`);
 		}
 		if (tier.to < tier.from) throw new Error(`${at}: to ${tier.to} di bawah from ${tier.from}`);
-		if (!Number.isInteger(tier.perColour) || tier.perColour < 1) {
-			throw new Error(`${at}.perColour minimal 1, dapat ${tier.perColour}`);
+		if (!Number.isInteger(tier.perColourPerBand) || tier.perColourPerBand < 1) {
+			throw new Error(`${at}.perColourPerBand minimal 1, dapat ${tier.perColourPerBand}`);
 		}
-		for (let rank = tier.from; rank <= tier.to; rank++) perColour.push(tier.perColour);
+		for (let rank = tier.from; rank <= tier.to; rank++) perColour.push(tier.perColourPerBand);
 	});
 	if (perColour.length !== takeTop) {
 		throw new Error(
@@ -302,12 +256,6 @@ function planTiers(rules: LichessRules): number[] {
 		);
 	}
 	return perColour;
-}
-
-/** Level (indeks dari 0) sebuah rating, atau `null` bila tidak ada level yang memuatnya. */
-export function levelOf(plan: LichessPlan, rating: number): number | null {
-	const index = plan.levels.findIndex((range) => contains(range, rating));
-	return index < 0 ? null : index;
 }
 
 /**
@@ -347,13 +295,13 @@ export function phaseCollections(plan: LichessPlan): PhaseCollection[] {
 			group: middlegame.group,
 			slug: middlegame.slug,
 			name: middlegame.name,
-			perLevel: middlegame.perLevel
+			perBand: middlegame.perBand
 		},
 		...plan.endgames.map((endgame) => ({
 			group: plan.endgameGroup,
 			slug: endgame.slug,
 			name: endgame.name,
-			perLevel: endgame.perLevel
+			perBand: endgame.perBand
 		}))
 	];
 }
@@ -384,9 +332,6 @@ export function registerOpening(
 	}
 	openings.set(opening.slug, opening);
 }
-
-/** Puzzle lolos filter kualitas Lichess. */
-export const passes = (plan: LichessPlan, row: LichessRow) => keep(plan.filter, row);
 
 // --- Band rating latihan ---
 

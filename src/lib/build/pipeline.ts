@@ -1,26 +1,36 @@
-// Merangkai pembentuk data: baris dump → kandidat → koleksi, sesi, dan pool rush → `static/data/`.
-// Murni: tanpa berkas dan tanpa dump, jadi bisa dites dengan baris buatan.
+// Merangkai pembentuk data: baris dump → kandidat per band → koleksi, sesi, dan pool rush →
+// `static/data/`. Tanpa membaca berkas dan tanpa dump, jadi bisa dites dengan baris buatan.
 
-import { buildDataset, type Dataset } from '#lib/puzzle/dataset.ts';
+import { createHash } from 'node:crypto';
+import { buildBandDataset, type BandDataset } from '#lib/puzzle/band-dataset.ts';
 import { buildRushPool, type RushPoolFile } from '#lib/rush/pool.ts';
 import { SOURCE, type DatasetConfig } from './config.ts';
-import { buildLichess, LichessScan, type LichessBuild } from './lichess.ts';
-import { planBands, planLichess, planRush } from './plan.ts';
+import { buildLichess, LichessScan, type BandTally, type LichessBuild } from './lichess.ts';
+import { planLichess, planRush } from './plan.ts';
 import type { LichessRow, Reject } from './row.ts';
 import { buildRush, RushScan, type RushBuild } from './rush.ts';
-import { generateSessions } from './sessions.ts';
-import { buildStock, StockScan, type StockResult } from './stock.ts';
+import { checkSessionRules, generateSessions } from './sessions.ts';
+import { buildStock, type StockResult } from './stock.ts';
+
+/** Panjang sidik jari isi berkas band di namanya. */
+const HASH_LENGTH = 8;
+
+/** Sidik jari pendek isi berkas, untuk nama berkas band. */
+export function contentHash(text: string): string {
+	return createHash('sha256').update(text).digest('hex').slice(0, HASH_LENGTH);
+}
 
 export interface BuildResult {
-	dataset: Dataset;
+	dataset: BandDataset;
 	rush: RushPoolFile;
 	/** Rincian untuk laporan. */
 	lichess: LichessBuild;
 	rushBuild: RushBuild;
+	/** Kunci band, searah dengan `tallies` dan hitungan per band di laporan. */
+	bands: number[];
+	tallies: BandTally[];
+	outOfRange: number;
 	rows: number;
-	kept: number;
-	ignored: number;
-	noPhase: number;
 	malformed: Reject[];
 }
 
@@ -33,12 +43,18 @@ export interface Builder {
 	finish(): BuildResult;
 }
 
-/** Konfigurasi diperiksa di sini, sebelum satu pun baris dibaca. */
+/** Memeriksa seluruh konfigurasi; dipanggil sebelum satu pun baris dibaca. */
+function plan(config: DatasetConfig) {
+	const lichess = planLichess(config.lichess, config.bands);
+	const rush = planRush(config.rush);
+	checkSessionRules(config.sessions);
+	return { lichess, rush };
+}
+
 export function createBuilder(config: DatasetConfig): Builder {
-	const lichessPlan = planLichess(config.lichess);
-	const rushPlan = planRush(config.rush);
-	const lichessScan = new LichessScan(lichessPlan);
-	const rushScan = new RushScan(rushPlan);
+	const plans = plan(config);
+	const lichessScan = new LichessScan(plans.lichess);
+	const rushScan = new RushScan(plans.rush);
 	const malformed: Reject[] = [];
 	let rows = 0;
 
@@ -54,21 +70,22 @@ export function createBuilder(config: DatasetConfig): Builder {
 		},
 		finish() {
 			// Pool rush dipilih lebih dulu supaya bucket yang kurang gagal sebelum yang lain dikerjakan.
-			const rushBuild = buildRush(rushScan, rushPlan, config.lichess.version);
-			const lichess = buildLichess(lichessScan, lichessPlan);
-			const readSet = (file: string) => {
-				const puzzles = lichess.files.get(file);
-				if (!puzzles) throw new Error(`set ${file} tidak ada`);
-				return puzzles;
-			};
-			const sessions = lichess.manifest.collections.map((collection) =>
-				generateSessions(collection, readSet, config.sessions)
-			);
-			const dataset = buildDataset({
+			const rushBuild = buildRush(rushScan, plans.rush, config.lichess.version);
+			const lichess = buildLichess(lichessScan, plans.lichess);
+			const dataset = buildBandDataset({
 				source: SOURCE,
-				manifest: lichess.manifest,
-				readSet,
-				sessions
+				groups: plans.lichess.groups,
+				bands: plans.lichess.bands.bands.map((band) => ({ band: band.key, rating: band.rating })),
+				collections: lichess.collections.map((collection) => ({
+					slug: collection.slug,
+					name: collection.name,
+					group: collection.group,
+					bands: collection.bands.map(({ band, puzzles }) => ({
+						band,
+						sessions: generateSessions(`${collection.slug} band ${band}`, puzzles, config.sessions)
+					}))
+				})),
+				hash: contentHash
 			});
 			const rush = buildRushPool(rushBuild.manifest, (file) => {
 				const puzzles = rushBuild.files.get(file);
@@ -80,10 +97,10 @@ export function createBuilder(config: DatasetConfig): Builder {
 				rush,
 				lichess,
 				rushBuild,
+				bands: plans.lichess.bands.bands.map((band) => band.key),
+				tallies: lichessScan.tallies,
+				outOfRange: lichessScan.outOfRange,
 				rows,
-				kept: lichessScan.kept,
-				ignored: lichessScan.ignored,
-				noPhase: lichessScan.noPhase,
 				malformed: [...malformed, ...lichessScan.malformed]
 			};
 		}
@@ -98,14 +115,12 @@ export interface StockBuilder {
 }
 
 /**
- * Pemindai stok untuk `build-data --report-only`. Konfigurasi diperiksa di sini, termasuk pool rush,
- * supaya konfigurasi yang salah tetap gagal sebelum dump dibaca.
+ * Pemindai stok untuk `build-data --report-only`. Seluruh konfigurasi tetap diperiksa, supaya
+ * konfigurasi yang salah gagal sebelum dump dibaca.
  */
 export function createStockBuilder(config: DatasetConfig): StockBuilder {
-	const lichessPlan = planLichess(config.lichess);
-	const bandPlan = planBands(config.bands, config.lichess.quality);
-	planRush(config.rush);
-	const scan = new StockScan(lichessPlan, bandPlan);
+	const plans = plan(config);
+	const scan = new LichessScan(plans.lichess);
 	const rejected: Reject[] = [];
 	let rows = 0;
 
@@ -118,6 +133,6 @@ export function createStockBuilder(config: DatasetConfig): StockBuilder {
 			rows++;
 			rejected.push(reject);
 		},
-		finish: () => buildStock(scan, lichessPlan, bandPlan, rows, rejected)
+		finish: () => buildStock(scan, plans.lichess, rows, rejected)
 	};
 }

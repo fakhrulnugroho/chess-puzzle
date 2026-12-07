@@ -10,7 +10,6 @@ export interface ConvertedPuzzle {
 	id: string;
 	fen: string;
 	moves: string[];
-	difficulty: number;
 	rating: number;
 }
 
@@ -52,7 +51,6 @@ export function convertLichessPuzzle(
 	id: string,
 	fen: string,
 	moves: string[],
-	difficulty: number,
 	rating: number
 ): ConvertedPuzzle {
 	if (!id) throw new ConvertError('PuzzleId kosong');
@@ -81,5 +79,5 @@ export function convertLichessPuzzle(
 		return `${move.from}${move.to}${move.promotion ?? ''}`;
 	});
 
-	return { id: `${PUZZLE_ID_PREFIX}${id}`, fen: start.join(' '), moves: line, difficulty, rating };
+	return { id: `${PUZZLE_ID_PREFIX}${id}`, fen: start.join(' '), moves: line, rating };
 }

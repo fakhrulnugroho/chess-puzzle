@@ -5,14 +5,13 @@ const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 describe('convertLichessPuzzle', () => {
 	it('memainkan langkah lawan lebih dulu, memberi id berprefiks, dan meneruskan rating', () => {
-		const puzzle = convertLichessPuzzle('0008x', START, ['e2e4', 'e7e5', 'g1f3'], 2, 1650);
+		const puzzle = convertLichessPuzzle('0008x', START, ['e2e4', 'e7e5', 'g1f3'], 1650);
 
 		expect(puzzle).toEqual({
 			id: 'lichess:0008x',
 			// Dorongan dua langkah menulis kotak en passant, walau tidak ada pion yang bisa menangkap.
 			fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
 			moves: ['e7e5', 'g1f3'],
-			difficulty: 2,
 			rating: 1650
 		});
 	});
@@ -22,7 +21,6 @@ describe('convertLichessPuzzle', () => {
 			'a',
 			'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
 			['d7d5', 'e4d5'],
-			1,
 			1500
 		);
 
@@ -30,7 +28,7 @@ describe('convertLichessPuzzle', () => {
 	});
 
 	it('tidak menulis kotak en passant bila langkah lawan bukan dorongan dua langkah', () => {
-		const puzzle = convertLichessPuzzle('a', START, ['e2e3', 'e7e5'], 1, 1500);
+		const puzzle = convertLichessPuzzle('a', START, ['e2e3', 'e7e5'], 1500);
 
 		expect(puzzle.fen).toBe('rnbqkbnr/pppppppp/8/8/8/4P3/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
 	});
@@ -40,7 +38,6 @@ describe('convertLichessPuzzle', () => {
 			'a',
 			'4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1',
 			['e2e4', 'd4e3'],
-			1,
 			1500
 		);
 
@@ -53,7 +50,6 @@ describe('convertLichessPuzzle', () => {
 			'a',
 			'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1',
 			['e1g1', 'e8c8'],
-			1,
 			1500
 		);
 		expect(castling.fen).toBe('r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1');
@@ -63,7 +59,6 @@ describe('convertLichessPuzzle', () => {
 			'a',
 			'4k3/8/8/8/8/8/p7/4K3 w - - 0 1',
 			['e1d1', 'a2a1q'],
-			1,
 			1500
 		);
 		expect(promotion.fen).toBe('4k3/8/8/8/8/8/p7/3K4 b - - 1 1');
@@ -75,14 +70,12 @@ describe('convertLichessPuzzle', () => {
 			'a',
 			'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -',
 			['e2e4', 'e7e5'],
-			1,
 			1500
 		);
 		const zero = convertLichessPuzzle(
 			'a',
 			'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 0',
 			['e2e4', 'e7e5'],
-			1,
 			1500
 		);
 
@@ -105,7 +98,7 @@ describe('convertLichessPuzzle', () => {
 			'FEN'
 		]
 	])('menolak %s', (_name, id, fen, moves, message) => {
-		expect(() => convertLichessPuzzle(id, fen, moves, 1, 1500)).toThrow(ConvertError);
-		expect(() => convertLichessPuzzle(id, fen, moves, 1, 1500)).toThrow(message);
+		expect(() => convertLichessPuzzle(id, fen, moves, 1500)).toThrow(ConvertError);
+		expect(() => convertLichessPuzzle(id, fen, moves, 1500)).toThrow(message);
 	});
 });

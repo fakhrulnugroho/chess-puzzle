@@ -32,13 +32,6 @@ const config: DatasetConfig = {
 				minPlays: 1000
 			}
 		],
-		keepOnly: {
-			rating: { min: 1500, max: 1599 },
-			maxRatingDeviation: 80,
-			minPopularity: 85,
-			minPlays: 1000
-		},
-		levels: [{ set: 'level-1', name: 'Level 1', rating: { min: 1500, max: 1599 } }],
 		openings: {
 			group: 'opening',
 			sets: {
@@ -46,16 +39,16 @@ const config: DatasetConfig = {
 				black: { set: 'as-black', name: 'Sebagai Hitam' }
 			},
 			takeTop: 1,
-			tiers: [{ from: 1, to: 1, perColour: 2 }],
+			tiers: [{ from: 1, to: 1, perColourPerBand: 2 }],
 			ignore: { generic: ['Kings_Pawn_Game'], rare: [] },
 			groups: []
 		},
-		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perLevel: 1 },
+		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perBand: 1 },
 		endgames: {
 			group: 'endgame',
 			list: [
-				{ slug: 'rook-endgame', name: 'Rook Endgame', perLevel: 1, themes: ['rookEndgame'] },
-				{ slug: 'mixed-endgame', name: 'Mixed Endgame', perLevel: 1, themes: 'rest' }
+				{ slug: 'rook-endgame', name: 'Rook Endgame', perBand: 1, themes: ['rookEndgame'] },
+				{ slug: 'mixed-endgame', name: 'Mixed Endgame', perBand: 1, themes: 'rest' }
 			]
 		}
 	},

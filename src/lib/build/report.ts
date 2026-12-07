@@ -1,11 +1,12 @@
-// Laporan build untuk ditinjau manusia: berapa baris, berapa puzzle per koleksi, dan opening di
-// bawah batas yang akan masuk lebih dulu bila dump diperbarui.
+// Laporan build untuk ditinjau manusia: stok per band, puzzle yang diambil per koleksi dan band,
+// berkas band, opening di bawah batas yang akan masuk lebih dulu bila dump diperbarui, dan pool rush.
 
+import type { BandTally } from './lichess.ts';
 import type { BuildResult } from './pipeline.ts';
 import { BLACK, WHITE } from './row.ts';
 import type { StockResult } from './stock.ts';
 
-const join = (counts: number[]) => counts.join(' / ');
+const total = (counts: number[]) => counts.reduce((sum, n) => sum + n, 0);
 
 /** Baris teks dengan kolom rata; `right` menandai kolom yang rata kanan. */
 function table(rows: string[][], right: number[]): string[] {
@@ -20,44 +21,77 @@ function table(rows: string[][], right: number[]): string[] {
 	);
 }
 
+/** Indeks kolom mulai `first`: kolom angka, rata kanan. */
+const numericFrom = (rows: string[][], first: number) =>
+	rows[0].map((_, col) => col).filter((col) => col >= first);
+
+/** Rincian baris dump per band: sebelum filter, lolos filter, dan menurut fase. */
+function bandSummary(bands: number[], tallies: BandTally[]): string[] {
+	const rows = [
+		['BAND', 'BARIS', 'LOLOS', 'OPENING', 'MIDDLEGAME', 'ENDGAME', 'TANPA FASE', 'DIABAIKAN']
+	];
+	tallies.forEach((tally, i) => {
+		rows.push([
+			String(bands[i]),
+			...[
+				tally.rows,
+				tally.kept,
+				tally.opening,
+				tally.middlegame,
+				tally.endgame,
+				tally.noPhase,
+				tally.ignored
+			].map(String)
+		]);
+	});
+	return table(rows, numericFrom(rows, 1));
+}
+
+/** Opening tepat di bawah batas `takeTop`, dengan jumlah kandidat per warna di semua band. */
+function belowCut(openings: StockResult['belowCut']): string[] {
+	if (openings.length === 0) return [];
+	const rows = [['DI BAWAH BATAS', 'PUTIH', 'HITAM', 'TAG']];
+	for (const opening of openings) {
+		const colour = (side: number) => String(total(opening.counts.map((band) => band[side])));
+		rows.push([opening.slug, colour(WHITE), colour(BLACK), opening.tag || '(grup)']);
+	}
+	return [...table(rows, [1, 2]), ''];
+}
+
 export function formatReport(result: BuildResult, verbose = false): string[] {
-	const { lichess, rushBuild } = result;
+	const { lichess, rushBuild, dataset } = result;
+	const bands = result.bands.map(String);
 	const lines: string[] = [
-		`baris ${result.rows}, rusak ${result.malformed.length}, lolos keepOnly ${result.kept}, ` +
-			`family diabaikan ${result.ignored}, tanpa fase ${result.noPhase}`,
+		`baris ${result.rows}, rusak ${result.malformed.length}, di luar rentang band ${result.outOfRange}`,
+		'',
+		...bandSummary(result.bands, result.tallies),
 		''
 	];
 
-	const rows = [
-		['KOLEKSI', 'JATAH', 'KANDIDAT PER SET', 'TERAMBIL PER SET', 'TERAMBIL', 'DITOLAK']
-	];
-	let limit = 0;
-	let kept = 0;
+	const rows = [['KOLEKSI', 'JATAH/BAND', ...bands, 'TERAMBIL', 'DITOLAK']];
+	const kept = result.bands.map(() => 0);
 	let rejected = 0;
 	for (const report of lichess.reports) {
-		const total = report.kept.reduce((sum, n) => sum + n, 0);
+		report.kept.forEach((n, i) => (kept[i] += n));
+		rejected += report.rejects.length;
 		rows.push([
 			report.slug,
-			String(report.limit),
-			join(report.candidates),
-			join(report.kept),
-			String(total),
+			String(report.quota),
+			...report.kept.map(String),
+			String(total(report.kept)),
 			String(report.rejects.length)
 		]);
-		limit += report.limit;
-		kept += total;
-		rejected += report.rejects.length;
 	}
-	rows.push(['TOTAL', String(limit), '', '', String(kept), String(rejected)]);
-	lines.push(...table(rows, [1, 4, 5]), '');
+	rows.push(['TOTAL', '', ...kept.map(String), String(total(kept)), String(rejected)]);
+	lines.push(...table(rows, numericFrom(rows, 1)), '');
 
-	if (lichess.belowCut.length > 0) {
-		const below = [['DI BAWAH BATAS', 'KANDIDAT PER SET', 'TAG']];
-		for (const opening of lichess.belowCut) {
-			below.push([opening.slug, join(opening.perColour), opening.tag || '(grup)']);
-		}
-		lines.push(...table(below, []), '');
+	lines.push(...belowCut(lichess.belowCut));
+
+	const files = [['BERKAS BAND', 'PUZZLE', 'KB']];
+	for (const band of dataset.catalog.bands) {
+		files.push([band.file, String(band.total), (band.bytes / 1024).toFixed(0)]);
 	}
+	lines.push(...table(files, [1, 2]), '');
 
 	const rush = [
 		['BUCKET RUSH', 'JATAH', 'KANDIDAT', 'LEWAT BATAS TEMA', 'DITOLAK', 'TEMA TERBANYAK']
@@ -100,29 +134,11 @@ export function formatStockReport(result: StockResult, verbose = false): string[
 	const bands = result.bands.map(String);
 	const lines: string[] = [
 		`baris ${result.rows}, rusak ${result.malformed.length}, di luar rentang band ${result.outOfRange}`,
+		'',
+		...bandSummary(result.bands, result.tallies),
 		''
 	];
 
-	const summary = [
-		['BAND', 'BARIS', 'LOLOS', 'OPENING', 'MIDDLEGAME', 'ENDGAME', 'TANPA FASE', 'DIABAIKAN']
-	];
-	result.tallies.forEach((tally, i) => {
-		summary.push([
-			bands[i],
-			...[
-				tally.rows,
-				tally.kept,
-				tally.opening,
-				tally.middlegame,
-				tally.endgame,
-				tally.noPhase,
-				tally.ignored
-			].map(String)
-		]);
-	});
-	lines.push(...table(summary, [1, 2, 3, 4, 5, 6, 7]), '');
-
-	const numeric = bands.map((_, i) => i + 2);
 	for (const [colour, label] of [
 		[WHITE, 'OPENING PUTIH'],
 		[BLACK, 'OPENING HITAM']
@@ -130,31 +146,18 @@ export function formatStockReport(result: StockResult, verbose = false): string[
 		const rows = [['#', label, ...bands, 'TOTAL']];
 		result.openings.forEach((opening, rank) => {
 			const counts = opening.counts.map((band) => band[colour]);
-			rows.push([
-				String(rank + 1),
-				opening.slug,
-				...counts.map(String),
-				String(counts.reduce((total, n) => total + n, 0))
-			]);
+			rows.push([String(rank + 1), opening.slug, ...counts.map(String), String(total(counts))]);
 		});
-		lines.push(...table(rows, [0, ...numeric, bands.length + 2]), '');
+		lines.push(...table(rows, [0, ...numericFrom(rows, 2)]), '');
 	}
 
-	if (result.belowCut.length > 0) {
-		const below = [['DI BAWAH BATAS', 'PUTIH', 'HITAM', 'TAG']];
-		for (const opening of result.belowCut) {
-			const colour = (side: number) =>
-				String(opening.counts.reduce((total, band) => total + band[side], 0));
-			below.push([opening.slug, colour(WHITE), colour(BLACK), opening.tag || '(grup)']);
-		}
-		lines.push(...table(below, [1, 2]), '');
-	}
+	lines.push(...belowCut(result.belowCut));
 
 	const phases = [['KOLEKSI', ...bands, 'TOTAL']];
 	for (const phase of result.phases) {
 		phases.push([phase.slug, ...phase.counts.map(String), String(phase.total)]);
 	}
-	lines.push(...table(phases, [...numeric.map((col) => col - 1), bands.length + 1]));
+	lines.push(...table(phases, numericFrom(phases, 1)));
 
 	if (verbose) {
 		lines.push('');

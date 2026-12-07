@@ -92,7 +92,7 @@ export function buildRush(scan: RushScan, plan: RushPlan, version: string): Rush
 				continue;
 			}
 			try {
-				const puzzle = convertLichessPuzzle(row.id, row.fen, fields(row.moves), 0, row.rating);
+				const puzzle = convertLichessPuzzle(row.id, row.fen, fields(row.moves), row.rating);
 				kept.push({ id: puzzle.id, fen: puzzle.fen, moves: puzzle.moves, rating: puzzle.rating });
 			} catch (error) {
 				if (!(error instanceof ConvertError)) throw error;

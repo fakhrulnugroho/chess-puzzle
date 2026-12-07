@@ -1,29 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { RawCollection, RawPuzzle } from '#lib/puzzle/dataset.ts';
 import { generateSessions } from './sessions.ts';
 
-function puzzle(id: string, rating?: number): RawPuzzle {
-	return { id, fen: 'x', moves: ['a1a2'], rating };
-}
+const puzzle = (id: string, rating?: number) => ({ id, rating });
 
-/** Koleksi satu set berisi `count` puzzle, rating naik mengikuti nomornya. */
-function collection(count: number) {
-	const puzzles = Array.from({ length: count }, (_, i) =>
-		puzzle(`p${String(i).padStart(3, '0')}`, 1500 + i)
-	);
-	const raw: RawCollection = {
-		slug: 'koleksi',
-		name: 'Koleksi',
-		group: 'g',
-		sets: [{ slug: 's', name: 'S', file: 's.jsonl', count }]
-	};
-	return { raw, read: () => puzzles };
-}
+/** `count` puzzle dengan rating naik mengikuti nomornya. */
+const puzzles = (count: number) =>
+	Array.from({ length: count }, (_, i) => puzzle(`p${String(i).padStart(3, '0')}`, 1500 + i));
 
-const sizes = (count: number, size: number, minLast: number) => {
-	const { raw, read } = collection(count);
-	return generateSessions(raw, read, { size, minLast }).sessions.map((s) => s.puzzles.length);
-};
+const sizes = (count: number, size: number, minLast: number) =>
+	generateSessions('koleksi band 1400', puzzles(count), { size, minLast }).map((s) => s.length);
 
 describe('generateSessions', () => {
 	it('memotong per size dan menyisakan sesi terakhir yang lebih pendek', () => {
@@ -41,71 +26,40 @@ describe('generateSessions', () => {
 		expect(sizes(23, 10, 0)).toEqual([10, 10, 3]);
 	});
 
-	it('mengurutkan rating lalu id dan menomori sesi dari 1', () => {
-		const set = (file: string, ...puzzles: RawPuzzle[]) => ({ file, puzzles });
-		const sets = [
-			set('a.jsonl', puzzle('c', 1600), puzzle('a', 1700)),
-			// "c" ada juga di set kedua; diambil sekali, dari set pertama. "b" seri rating dengan "d".
-			set('b.jsonl', puzzle('c', 1600), puzzle('d', 1650), puzzle('b', 1650))
+	it('mengurutkan rating lalu id dan mempertahankan isi puzzle', () => {
+		const list = [
+			{ id: 'c', rating: 1600, set: 'as-white' },
+			{ id: 'a', rating: 1700, set: 'as-black' },
+			// "b" seri rating dengan "d", jadi diurut menurut id.
+			{ id: 'd', rating: 1650, set: 'as-white' },
+			{ id: 'b', rating: 1650, set: 'as-black' }
 		];
-		const raw: RawCollection = {
-			slug: 'koleksi',
-			name: 'Koleksi',
-			group: 'g',
-			sets: sets.map(({ file, puzzles }, i) => ({
-				slug: `set-${i}`,
-				name: 'S',
-				file,
-				count: puzzles.length
-			}))
-		};
 
-		const file = generateSessions(raw, (name) => sets.find((s) => s.file === name)!.puzzles, {
-			size: 2,
-			minLast: 0
-		});
-
-		expect(file).toEqual({
-			collection: 'koleksi',
-			total: 4,
-			sessions: [
-				{
-					number: 1,
-					puzzles: [
-						{ id: 'c', set: 'set-0' },
-						{ id: 'b', set: 'set-1' }
-					]
-				},
-				{
-					number: 2,
-					puzzles: [
-						{ id: 'd', set: 'set-1' },
-						{ id: 'a', set: 'set-0' }
-					]
-				}
-			]
-		});
+		expect(generateSessions('koleksi', list, { size: 2, minLast: 0 })).toEqual([
+			[list[0], list[3]],
+			[list[2], list[1]]
+		]);
 	});
 
 	it('menolak puzzle tanpa rating', () => {
-		const { raw } = collection(2);
-
 		expect(() =>
-			generateSessions(raw, () => [puzzle('a', 1500), puzzle('b')], {
+			generateSessions('koleksi band 1400', [puzzle('a', 1500), puzzle('b')], {
 				size: 10,
 				minLast: 5
 			})
-		).toThrow('puzzle b tanpa rating');
+		).toThrow('koleksi band 1400: puzzle b tanpa rating');
 	});
 
-	it('menolak koleksi kosong dan pengaturan yang tidak sah', () => {
-		const { raw } = collection(2);
+	it('menolak daftar kosong dan pengaturan yang tidak sah', () => {
+		const one = [puzzle('a', 1500)];
 
-		expect(() => generateSessions(raw, () => [], { size: 10, minLast: 5 })).toThrow(
-			'tidak punya puzzle'
+		expect(() => generateSessions('koleksi', [], { size: 10, minLast: 5 })).toThrow(
+			'koleksi tidak punya puzzle'
 		);
-		expect(() => generateSessions(raw, () => [], { size: 0, minLast: 0 })).toThrow('sessions.size');
-		expect(() => generateSessions(raw, () => [], { size: 10, minLast: 11 })).toThrow(
+		expect(() => generateSessions('koleksi', one, { size: 0, minLast: 0 })).toThrow(
+			'sessions.size'
+		);
+		expect(() => generateSessions('koleksi', one, { size: 10, minLast: 11 })).toThrow(
 			'sessions.minLast'
 		);
 	});

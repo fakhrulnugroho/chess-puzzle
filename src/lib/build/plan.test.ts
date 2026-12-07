@@ -8,7 +8,6 @@ import {
 	countedThemes,
 	endgameSlug,
 	groupPositions,
-	levelOf,
 	lookupOpening,
 	planBands,
 	planLichess,
@@ -20,12 +19,11 @@ const clone = () => structuredClone<DatasetConfig>(config);
 
 describe('konfigurasi bawaan', () => {
 	it('lolos pemeriksaan', () => {
-		const plan = planLichess(config.lichess);
+		const plan = planLichess(config.lichess, config.bands);
 		const rush = planRush(config.rush);
 
-		expect(plan.levels).toHaveLength(5);
-		expect(plan.perColour).toHaveLength(50);
-		expect(plan.perColour.slice(0, 10)).toEqual(Array(10).fill(500));
+		expect(plan.bands.bands).toHaveLength(13);
+		expect(plan.perColour).toEqual([...Array<number>(10).fill(100), ...Array<number>(10).fill(50)]);
 		expect(rush.buckets).toHaveLength(20);
 		expect(rush.buckets.every((bucket) => bucket.quota === 500 && bucket.themeCap === 125)).toBe(
 			true
@@ -42,55 +40,49 @@ describe('konfigurasi bawaan', () => {
 });
 
 describe('planLichess', () => {
-	it('menolak level yang tidak bersambung atau tidak menutup keepOnly', () => {
-		const gap = clone();
-		gap.lichess.levels[1].rating.min += 1;
-		expect(() => planLichess(gap.lichess)).toThrow('levels[1].rating.min harus 1620');
-
-		const short = clone();
-		short.lichess.levels[4].rating.max = 2099;
-		expect(() => planLichess(short.lichess)).toThrow('keepOnly.rating.max');
-	});
-
 	it('menolak tier yang tidak menutup peringkat sampai takeTop', () => {
 		const rules = clone();
-		rules.lichess.openings.tiers[3].to = 49;
+		rules.lichess.openings.tiers[1].to = 19;
 
-		expect(() => planLichess(rules.lichess)).toThrow('takeTop 50');
+		expect(() => planLichess(rules.lichess, rules.bands)).toThrow('takeTop 20');
 	});
 
 	it('menolak slug koleksi ganda dan lebih dari satu "rest"', () => {
 		const duplicate = clone();
 		duplicate.lichess.openings.groups[0].slug = 'middlegame';
-		expect(() => planLichess(duplicate.lichess)).toThrow('slug "middlegame" sudah dipakai');
+		expect(() => planLichess(duplicate.lichess, duplicate.bands)).toThrow(
+			'slug "middlegame" sudah dipakai'
+		);
 
 		const twoRest = clone();
 		twoRest.lichess.endgames.list[0].themes = 'rest';
-		expect(() => planLichess(twoRest.lichess)).toThrow('sama-sama menampung sisa');
+		expect(() => planLichess(twoRest.lichess, twoRest.bands)).toThrow('sama-sama menampung sisa');
 	});
 
 	it('menolak theme endgame yang diklaim dua koleksi', () => {
 		const rules = clone();
 		rules.lichess.endgames.list[1].themes = ['rookEndgame'];
 
-		expect(() => planLichess(rules.lichess)).toThrow('theme "rookEndgame" sudah diklaim');
+		expect(() => planLichess(rules.lichess, rules.bands)).toThrow(
+			'theme "rookEndgame" sudah diklaim'
+		);
 	});
 
 	it('menolak family yang diklaim grup tetapi juga diabaikan', () => {
 		const rules = clone();
 		rules.lichess.openings.ignore.rare.push('Italian_Game');
 
-		expect(() => planLichess(rules.lichess)).toThrow('juga ada di openings.ignore');
+		expect(() => planLichess(rules.lichess, rules.bands)).toThrow('juga ada di openings.ignore');
 	});
 
 	it('menolak grup katalog yang tidak ada dan sha256 yang bukan sidik jari', () => {
 		const group = clone();
 		group.lichess.middlegame.group = 'tidak-ada';
-		expect(() => planLichess(group.lichess)).toThrow('tidak ada di catalogGroups');
+		expect(() => planLichess(group.lichess, group.bands)).toThrow('tidak ada di catalogGroups');
 
 		const digest = clone();
 		digest.lichess.sha256 = 'abc';
-		expect(() => planLichess(digest.lichess)).toThrow('sha256');
+		expect(() => planLichess(digest.lichess, digest.bands)).toThrow('sha256');
 	});
 });
 
@@ -156,23 +148,27 @@ describe('planBands', () => {
 	});
 });
 
-describe('levelOf', () => {
-	const plan = planLichess(config.lichess);
+describe('planLichess band', () => {
+	it('menolak jatah per band yang bukan bilangan bulat positif', () => {
+		const tier = clone();
+		tier.lichess.openings.tiers[0].perColourPerBand = 0;
+		expect(() => planLichess(tier.lichess, tier.bands)).toThrow('perColourPerBand minimal 1');
 
-	it('menentukan level dari rating, termasuk di batas', () => {
-		expect([1500, 1619, 1620, 1739, 1740, 2100].map((r) => levelOf(plan, r))).toEqual([
-			0, 0, 1, 1, 2, 4
-		]);
+		const phase = clone();
+		phase.lichess.endgames.list[0].perBand = 1.5;
+		expect(() => planLichess(phase.lichess, phase.bands)).toThrow('perBand minimal 1');
 	});
 
-	it('mengembalikan null di luar semua level', () => {
-		expect(levelOf(plan, 1499)).toBeNull();
-		expect(levelOf(plan, 2101)).toBeNull();
+	it('memeriksa band dan quality lewat planBands', () => {
+		const rules = clone();
+		rules.lichess.quality[2].rating.max = 2799;
+
+		expect(() => planLichess(rules.lichess, rules.bands)).toThrow('quality berakhir di 2799');
 	});
 });
 
 describe('lookupOpening', () => {
-	const plan = planLichess(config.lichess);
+	const plan = planLichess(config.lichess, config.bands);
 
 	it('memilih grup lewat tag family', () => {
 		expect(lookupOpening(plan, 'Italian_Game Italian_Game_Two_Knights_Defense')).toMatchObject({
@@ -202,7 +198,7 @@ describe('lookupOpening', () => {
 });
 
 describe('endgameSlug', () => {
-	const plan = planLichess(config.lichess);
+	const plan = planLichess(config.lichess, config.bands);
 
 	it('memilih koleksi yang ditulis paling atas bila beberapa theme cocok', () => {
 		expect(endgameSlug(plan, 'endgame pawnEndgame rookEndgame')).toBe('rook-endgame');

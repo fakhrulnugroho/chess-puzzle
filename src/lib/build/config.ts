@@ -20,15 +20,14 @@ export interface SetRule {
 	name: string;
 }
 
-export interface LevelRule extends SetRule {
-	rating: RatingRange;
-}
-
-/** Peringkat `from` sampai `to` (1 berarti paling banyak puzzle) mendapat `perColour` puzzle per warna. */
+/**
+ * Peringkat `from` sampai `to` (1 berarti paling banyak puzzle) mendapat `perColourPerBand` puzzle
+ * per warna di setiap band.
+ */
 export interface TierRule {
 	from: number;
 	to: number;
-	perColour: number;
+	perColourPerBand: number;
 }
 
 export interface OpeningGroupRule {
@@ -45,13 +44,13 @@ export interface PhaseRule {
 	group: string;
 	slug: string;
 	name: string;
-	perLevel: number;
+	perBand: number;
 }
 
 export interface EndgameRule {
 	slug: string;
 	name: string;
-	perLevel: number;
+	perBand: number;
 	/** Theme endgame Lichess yang diklaim koleksi ini, atau `'rest'` untuk sisanya. */
 	themes: string[] | 'rest';
 }
@@ -76,10 +75,6 @@ export interface LichessRules {
 	 * `bands.rating` persis.
 	 */
 	quality: KeepFilter[];
-	/** Diganti `quality` dan band di tahap 1b. */
-	keepOnly: KeepFilter;
-	/** Diganti band di tahap 1b. */
-	levels: LevelRule[];
 	openings: {
 		group: string;
 		sets: { white: SetRule; black: SetRule };

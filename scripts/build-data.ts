@@ -1,5 +1,6 @@
-// Membentuk `static/data/` dari dump puzzle Lichess: katalog, sesi latihan, dan pool Puzzle Rush
-// dalam bentuk yang siap diambil browser. Aturan seleksinya ada di `scripts/dataset.config.ts`.
+// Membentuk `static/data/` dari dump puzzle Lichess: katalog, satu berkas sesi latihan per band
+// rating, dan pool Puzzle Rush, dalam bentuk yang siap diambil browser. Aturan seleksinya ada di
+// `scripts/dataset.config.ts`.
 //
 //   yarn build-data [--dump <berkas .csv.zst atau .csv>] [--out <folder>] [--verbose] [--report-only]
 //
@@ -18,7 +19,7 @@ import { createRowParser, RowError } from '../src/lib/build/row.ts';
 import { createBuilder, createStockBuilder, type StockBuilder } from '../src/lib/build/pipeline.ts';
 import { readLineBatches, verifySha256 } from '../src/lib/build/dump.ts';
 import { formatReport, formatStockReport } from '../src/lib/build/report.ts';
-import { CATALOG_PATH, collectionPath } from '../src/lib/puzzle/dataset.ts';
+import { BAND_CATALOG_PATH, serialize } from '../src/lib/puzzle/band-dataset.ts';
 import { RUSH_POOL_PATH } from '../src/lib/rush/pool.ts';
 import { config } from './dataset.config.ts';
 
@@ -48,7 +49,7 @@ if (
 	!reportOnly &&
 	existsSync(outDir) &&
 	readdirSync(outDir).length > 0 &&
-	!existsSync(join(outDir, CATALOG_PATH))
+	!existsSync(join(outDir, BAND_CATALOG_PATH))
 ) {
 	throw new Error(`${outDir} tidak kosong dan bukan hasil build-data; tidak ditimpa`);
 }
@@ -91,21 +92,25 @@ const builder = createBuilder(config);
 await readDump(builder);
 const result = builder.finish();
 
-function write(path: string, value: unknown) {
-	const target = join(outDir, decodeURIComponent(path));
+/** Menulis `text` apa adanya, supaya ukuran dan hash di katalog cocok dengan isi berkas. */
+function write(path: string, text: string) {
+	const target = join(outDir, path);
 	mkdirSync(dirname(target), { recursive: true });
-	writeFileSync(target, `${JSON.stringify(value)}\n`);
+	writeFileSync(target, text);
 }
 
 rmSync(outDir, { recursive: true, force: true });
-write(CATALOG_PATH, result.dataset.catalog);
-for (const file of result.dataset.collections) write(collectionPath(file.collection), file);
-write(RUSH_POOL_PATH, result.rush);
+write(BAND_CATALOG_PATH, serialize(result.dataset.catalog));
+for (const file of result.dataset.files) write(file.path, file.text);
+write(RUSH_POOL_PATH, serialize(result.rush));
 
 console.log(['', ...formatReport(result, values.verbose), ''].join('\n'));
-const puzzles = result.dataset.catalog.collections.reduce((sum, c) => sum + c.total, 0);
+const { catalog } = result.dataset;
+const puzzles = catalog.bands.reduce((sum, band) => sum + band.total, 0);
+const bytes = catalog.bands.reduce((sum, band) => sum + band.bytes, 0);
 const rushPuzzles = result.rush.buckets.reduce((sum, bucket) => sum + bucket.puzzles.length, 0);
 console.log(
-	`${outDir}: ${result.dataset.collections.length} koleksi, ${puzzles} puzzle, ` +
-		`${rushPuzzles} puzzle rush, dari ${dump}`
+	`${outDir}: ${catalog.collections.length} koleksi, ${catalog.bands.length} band, ` +
+		`${puzzles} puzzle (${(bytes / 1024 / 1024).toFixed(1)} MB), ${rushPuzzles} puzzle rush, ` +
+		`dari ${dump}`
 );

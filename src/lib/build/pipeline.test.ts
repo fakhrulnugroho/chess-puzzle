@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { BandFile } from '#lib/puzzle/band-dataset.ts';
 import type { DatasetConfig } from './config.ts';
-import { createBuilder } from './pipeline.ts';
+import { contentHash, createBuilder, type BuildResult } from './pipeline.ts';
 import { formatReport } from './report.ts';
 import type { LichessRow } from './row.ts';
 
-/** Konfigurasi kecil: satu opening teratas, dua level, dua bucket rush selebar 100. */
+/** Konfigurasi kecil: dua band selebar 100, satu opening teratas, dua bucket rush selebar 100. */
 const config: DatasetConfig = {
 	bands: { rating: { min: 1400, max: 1599 }, width: 100 },
 	lichess: {
@@ -23,16 +24,6 @@ const config: DatasetConfig = {
 				minPlays: 1000
 			}
 		],
-		keepOnly: {
-			rating: { min: 1500, max: 1599 },
-			maxRatingDeviation: 80,
-			minPopularity: 85,
-			minPlays: 1000
-		},
-		levels: [
-			{ set: 'level-1', name: 'Level 1', rating: { min: 1500, max: 1549 } },
-			{ set: 'level-2', name: 'Level 2', rating: { min: 1550, max: 1599 } }
-		],
 		openings: {
 			group: 'opening',
 			sets: {
@@ -40,16 +31,16 @@ const config: DatasetConfig = {
 				black: { set: 'as-black', name: 'Sebagai Hitam' }
 			},
 			takeTop: 1,
-			tiers: [{ from: 1, to: 1, perColour: 2 }],
+			tiers: [{ from: 1, to: 1, perColourPerBand: 2 }],
 			ignore: { generic: ['Kings_Pawn_Game'], rare: [] },
 			groups: []
 		},
-		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perLevel: 2 },
+		middlegame: { group: 'middlegame', slug: 'middlegame', name: 'Middlegame', perBand: 2 },
 		endgames: {
 			group: 'endgame',
 			list: [
-				{ slug: 'rook-endgame', name: 'Rook Endgame', perLevel: 1, themes: ['rookEndgame'] },
-				{ slug: 'mixed-endgame', name: 'Mixed Endgame', perLevel: 1, themes: 'rest' }
+				{ slug: 'rook-endgame', name: 'Rook Endgame', perBand: 1, themes: ['rookEndgame'] },
+				{ slug: 'mixed-endgame', name: 'Mixed Endgame', perBand: 1, themes: 'rest' }
 			]
 		}
 	},
@@ -99,30 +90,33 @@ function row(id: string, over: Partial<LichessRow> = {}): LichessRow {
 const asWhite = (id: string, over: Partial<LichessRow> = {}) =>
 	row(id, { fen: BLACK_TO_MOVE, moves: 'e7e5 e2e4', ...over });
 
+const phase = (id: string, themes: string, rating: number, over: Partial<LichessRow> = {}) =>
+	row(id, { themes, rating, openingTags: '', ...over });
+
 const rush = (id: string, rating: number, popularity: number, themes: string) =>
 	row(id, { rating, popularity, plays: 500, ratingDeviation: 90, themes, openingTags: '' });
 
 const lichessRows = [
-	// Sicilian: 3 kandidat hitam (jatah 2) dan 2 kandidat putih.
+	// Sicilian band 1500: 3 kandidat hitam (jatah 2) dan 1 putih; band 1400: 1 putih.
 	row('s1', { rating: 1510 }),
 	row('s2', { rating: 1520, popularity: 95 }),
 	row('s3', { rating: 1530, popularity: 95, plays: 3000 }),
 	asWhite('w1', { rating: 1540 }),
-	asWhite('w2', { rating: 1560 }),
+	asWhite('w2', { rating: 1460 }),
 	// French hanya satu kandidat: peringkat 2, di bawah batas takeTop 1.
 	row('f1', { rating: 1500, openingTags: 'French_Defense' }),
 	// Family yang diabaikan, dan baris yang tidak lolos filter.
 	row('k1', { openingTags: 'Kings_Pawn_Game' }),
 	row('low', { popularity: 10 }),
 	row('few', { plays: 999 }),
-	// Middlegame: level 1 punya 3 kandidat (jatah 2), level 2 satu.
-	row('m1', { themes: 'middlegame short', rating: 1500, openingTags: '' }),
-	row('m2', { themes: 'middlegame short', rating: 1510, popularity: 99, openingTags: '' }),
-	row('m3', { themes: 'middlegame short', rating: 1520, popularity: 95, openingTags: '' }),
-	row('m4', { themes: 'middlegame long', rating: 1580, openingTags: '' }),
+	// Middlegame band 1500: 3 kandidat (jatah 2); band 1400: satu.
+	phase('m1', 'middlegame short', 1500),
+	phase('m2', 'middlegame short', 1510, { popularity: 99 }),
+	phase('m3', 'middlegame short', 1520, { popularity: 95 }),
+	phase('m4', 'middlegame long', 1480),
 	// Endgame: rook diklaim koleksinya, sisanya jatuh ke mixed.
-	row('e1', { themes: 'endgame rookEndgame short', rating: 1500, openingTags: '' }),
-	row('e2', { themes: 'endgame fork short', rating: 1560, openingTags: '' })
+	phase('e1', 'endgame rookEndgame short', 1500),
+	phase('e2', 'endgame fork short', 1460)
 ];
 
 const rushRows = [
@@ -141,89 +135,137 @@ function build(rows: LichessRow[]) {
 	return builder.finish();
 }
 
+/** Isi berkas sebuah band. */
+function bandFile(result: BuildResult, band: number): BandFile {
+	const entry = result.dataset.catalog.bands.find((b) => b.band === band)!;
+	const file = result.dataset.files.find((f) => f.path === entry.file)!;
+	return JSON.parse(file.text) as BandFile;
+}
+
+/** Id puzzle tiap sesi sebuah koleksi di satu band. */
+function sessionIds(result: BuildResult, band: number, collection: string) {
+	const found = bandFile(result, band).collections.find((c) => c.collection === collection);
+	return found?.sessions.map((session) => session.map((p) => p.id));
+}
+
 describe('createBuilder', () => {
 	const result = build([...lichessRows, ...rushRows]);
 
-	it('menghitung baris, yang lolos filter, dan yang diabaikan', () => {
-		expect(result).toMatchObject({
-			rows: lichessRows.length + rushRows.length,
-			kept: 13,
-			ignored: 1,
-			noPhase: 0
-		});
+	it('menghitung baris per band, yang lolos filter, dan yang diabaikan', () => {
+		expect(result.rows).toBe(lichessRows.length + rushRows.length);
+		// Baris rush di bawah 1400 di luar semua band.
+		expect(result.outOfRange).toBe(rushRows.length);
+		expect(result.bands).toEqual([1400, 1500]);
+		expect(result.tallies).toEqual([
+			{ rows: 3, kept: 3, opening: 1, middlegame: 1, endgame: 1, noPhase: 0, ignored: 0 },
+			{ rows: 12, kept: 10, opening: 5, middlegame: 3, endgame: 1, noPhase: 0, ignored: 1 }
+		]);
 	});
 
-	it('mengurutkan koleksi menurut grup, lalu urutan pembuatannya', () => {
-		expect(result.dataset.catalog.collections.map((c) => c.collection)).toEqual([
-			'sicilian-defense',
-			'middlegame',
-			'rook-endgame',
-			'mixed-endgame'
-		]);
-		expect(result.dataset.catalog.source.name).toBe('Lichess');
-	});
+	it('mengurutkan koleksi menurut grup, dengan band yang berisi puzzle saja', () => {
+		const { catalog } = result.dataset;
 
-	it('mengambil opening teratas menurut jumlah kandidat, per warna menurut urutan seleksi', () => {
-		const sicilian = result.lichess.manifest.collections[0];
-
-		expect(sicilian.sets.map((s) => [s.slug, s.count])).toEqual([
-			['as-white', 2],
-			['as-black', 2]
-		]);
-		// Hitam: s3 (populer, paling banyak dimainkan) dan s2 terpilih, s1 tidak; ditulis urut rating.
-		expect(result.lichess.files.get('sicilian-defense/as-black.jsonl')).toEqual([
+		expect(catalog.version).toBe(3);
+		expect(catalog.source.name).toBe('Lichess');
+		expect(catalog.collections).toEqual([
 			{
-				id: 'lichess:s2',
-				fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
-				moves: ['e7e5'],
-				difficulty: 1,
-				rating: 1520
+				collection: 'sicilian-defense',
+				name: 'Sicilian Defense',
+				group: 'opening',
+				bands: [
+					{ band: 1400, sessions: 1, total: 1 },
+					{ band: 1500, sessions: 1, total: 3 }
+				]
 			},
-			expect.objectContaining({ id: 'lichess:s3', rating: 1530 })
-		]);
-		expect(result.lichess.files.get('sicilian-defense/as-white.jsonl')).toEqual([
-			expect.objectContaining({ id: 'lichess:w1', difficulty: 1 }),
-			// 1560 ada di level 2.
-			expect.objectContaining({ id: 'lichess:w2', difficulty: 2 })
+			{
+				collection: 'middlegame',
+				name: 'Middlegame',
+				group: 'middlegame',
+				bands: [
+					{ band: 1400, sessions: 1, total: 1 },
+					{ band: 1500, sessions: 1, total: 2 }
+				]
+			},
+			{
+				collection: 'rook-endgame',
+				name: 'Rook Endgame',
+				group: 'endgame',
+				bands: [{ band: 1500, sessions: 1, total: 1 }]
+			},
+			{
+				collection: 'mixed-endgame',
+				name: 'Mixed Endgame',
+				group: 'endgame',
+				bands: [{ band: 1400, sessions: 1, total: 1 }]
+			}
 		]);
 	});
 
-	it('mencantumkan opening di bawah batas takeTop di laporan', () => {
+	it('mengambil opening per band dan warna menurut urutan seleksi, sesi urut rating', () => {
+		// Hitam band 1500: s3 (populer, paling banyak dimainkan) dan s2 terpilih, s1 tidak.
+		expect(sessionIds(result, 1500, 'sicilian-defense')).toEqual([
+			['lichess:s2', 'lichess:s3', 'lichess:w1']
+		]);
+		expect(sessionIds(result, 1400, 'sicilian-defense')).toEqual([['lichess:w2']]);
+		expect(bandFile(result, 1500).collections[0].sessions[0][0]).toEqual({
+			id: 'lichess:s2',
+			fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1',
+			moves: ['e7e5'],
+			set: 'as-black',
+			rating: 1520
+		});
+		expect(bandFile(result, 1400).collections[0].sessions[0][0].set).toBe('as-white');
+	});
+
+	it('mengambil middlegame dan endgame per band dengan set "all"', () => {
+		expect(sessionIds(result, 1500, 'middlegame')).toEqual([['lichess:m2', 'lichess:m3']]);
+		expect(sessionIds(result, 1400, 'middlegame')).toEqual([['lichess:m4']]);
+		expect(sessionIds(result, 1500, 'rook-endgame')).toEqual([['lichess:e1']]);
+		expect(sessionIds(result, 1400, 'rook-endgame')).toBeUndefined();
+		expect(sessionIds(result, 1400, 'mixed-endgame')).toEqual([['lichess:e2']]);
+		expect(
+			bandFile(result, 1400).collections.flatMap((c) => c.sessions.flat().map((p) => p.set))
+		).toEqual(['as-white', 'all', 'all']);
+	});
+
+	it('menamai berkas band dari isinya dan mencatat ukurannya di katalog', () => {
+		const [low, high] = result.dataset.catalog.bands;
+		const text = result.dataset.files[0].text;
+
+		expect(low).toEqual({
+			band: 1400,
+			rating_min: 1400,
+			rating_max: 1499,
+			file: `bands/1400.${contentHash(text)}.json`,
+			bytes: new TextEncoder().encode(text).length,
+			total: 3
+		});
+		expect(high).toMatchObject({ band: 1500, rating_max: 1599, total: 6 });
+		expect(contentHash(text)).toMatch(/^[0-9a-f]{8}$/);
+	});
+
+	it('menghasilkan berkas yang sama untuk masukan yang sama', () => {
+		const again = build([...lichessRows, ...rushRows]);
+
+		expect(again.dataset).toEqual(result.dataset);
+	});
+
+	it('mencantumkan opening di bawah batas takeTop dan berkas band di laporan', () => {
 		expect(result.lichess.belowCut).toMatchObject([
-			{ slug: 'french-defense', perColour: [0, 1], total: 1, tag: 'French_Defense' }
+			{
+				slug: 'french-defense',
+				counts: [
+					[0, 0],
+					[0, 1]
+				],
+				total: 1,
+				tag: 'French_Defense'
+			}
 		]);
-		expect(formatReport(result).join('\n')).toContain('french-defense');
-	});
-
-	it('mengambil middlegame dan endgame per level', () => {
-		const { files } = result.lichess;
-
-		expect(files.get('middlegame/level-1.jsonl')?.map((p) => p.id)).toEqual([
-			'lichess:m2',
-			'lichess:m3'
-		]);
-		expect(files.get('middlegame/level-2.jsonl')?.map((p) => p.id)).toEqual(['lichess:m4']);
-		expect(files.get('rook-endgame/level-1.jsonl')?.map((p) => p.id)).toEqual(['lichess:e1']);
-		expect(files.has('rook-endgame/level-2.jsonl')).toBe(false);
-		expect(files.get('mixed-endgame/level-2.jsonl')?.map((p) => p.id)).toEqual(['lichess:e2']);
-	});
-
-	it('membagi tiap koleksi ke sesi menurut rating dan menggabung sisa kecil', () => {
-		const [sicilian, middlegame] = result.dataset.catalog.collections;
-
-		// 4 puzzle, size 3: sisa 1 kurang dari minLast 2, jadi digabung ke satu sesi.
-		expect(sicilian.sessions).toEqual([
-			{ number: 1, count: 4, rating_min: 1520, rating_max: 1560 }
-		]);
-		expect(middlegame.sessions).toEqual([
-			{ number: 1, count: 3, rating_min: 1510, rating_max: 1580 }
-		]);
-		expect(result.dataset.collections[0].sessions[0].map((p) => [p.id, p.set])).toEqual([
-			['lichess:s2', 'as-black'],
-			['lichess:s3', 'as-black'],
-			['lichess:w1', 'as-white'],
-			['lichess:w2', 'as-white']
-		]);
+		const text = formatReport(result).join('\n');
+		expect(text).toContain('french-defense');
+		expect(text).toContain(result.dataset.catalog.bands[0].file);
+		expect(text).toMatch(/sicilian-defense\s+4\s+1\s+3\s+4\s+0/);
 	});
 
 	it('membentuk pool rush dengan batas tema dan urutan rating', () => {
@@ -302,10 +344,13 @@ describe('kegagalan', () => {
 	});
 
 	it('menolak konfigurasi yang salah sebelum membaca satu baris pun', () => {
-		const broken = structuredClone(config);
-		broken.lichess.levels[1].rating.min = 1560;
+		const bands = structuredClone(config);
+		bands.bands.width = 300;
+		expect(() => createBuilder(bands)).toThrow('bukan kelipatan bands.width 300');
 
-		expect(() => createBuilder(broken)).toThrow('levels[1].rating.min');
+		const sessions = structuredClone(config);
+		sessions.sessions.size = 0;
+		expect(() => createBuilder(sessions)).toThrow('sessions.size minimal 1');
 	});
 
 	it('mengganti puzzle yang gagal dikonversi dengan kandidat berikutnya', () => {
@@ -313,9 +358,8 @@ describe('kegagalan', () => {
 		const rows = lichessRows.map((r) => (r.id === 's3' ? { ...r, moves: 'e2e4 e7e3' } : r));
 		const result = build([...rows, ...rushRows]);
 
-		expect(result.lichess.files.get('sicilian-defense/as-black.jsonl')?.map((p) => p.id)).toEqual([
-			'lichess:s1',
-			'lichess:s2'
+		expect(sessionIds(result, 1500, 'sicilian-defense')).toEqual([
+			['lichess:s1', 'lichess:s2', 'lichess:w1']
 		]);
 		expect(result.lichess.reports[0].rejects).toEqual([
 			{ id: 's3', reason: expect.stringContaining('tidak legal') as string }
