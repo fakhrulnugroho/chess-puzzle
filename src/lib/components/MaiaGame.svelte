@@ -60,6 +60,8 @@
 		onover?: (game: GameState) => void;
 		/** Partai dihentikan dari luar (mis. menyerah): jam dibekukan dan papan dikunci. */
 		ended?: boolean;
+		/** Nama Maia di bar pemain; bawaannya `Maia <Elo>`. */
+		opponentLabel?: string;
 		/** Warna di sisi bawah papan. */
 		orientation: Color;
 		/** Isi bar aksi di dasar layar, atau hasil partai sesudah selesai. */
@@ -72,6 +74,7 @@
 		onsave,
 		onover,
 		ended = false,
+		opponentLabel,
 		orientation = $bindable(),
 		actions
 	}: Props = $props();
@@ -431,7 +434,7 @@
 -->
 {#snippet playerBar(color: Color)}
 	<GameClock
-		label={color === settings.playerColor ? 'Kamu' : `Maia ${settings.elo}`}
+		label={color === settings.playerColor ? 'Kamu' : (opponentLabel ?? `Maia ${settings.elo}`)}
 		ms={clock ? remainingMs(clock, color, now) : null}
 		active={clock ? clock.running === color : !gameOver && position.turnColor === color}
 		status={barStatus(color)}

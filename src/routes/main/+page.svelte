@@ -17,7 +17,7 @@
 	} from '#lib/chess/saved-game.ts';
 	import { timeControlLabel, type TimeControl } from '#lib/chess/clock.ts';
 	import { MaiaModel } from '#lib/maia/model.svelte.ts';
-	import { DEFAULT_LEVEL } from '#lib/maia/play.ts';
+	import { DEFAULT_LEVEL, difficultyOf } from '#lib/maia/play.ts';
 
 	const model = new MaiaModel();
 
@@ -32,9 +32,16 @@
 	let orientation = $state<Color>('white');
 	let newGameDialog = $state<HTMLDialogElement>();
 
+	/** Nama Maia: nama kesulitan, atau Elo-nya untuk partai lama dari slider Elo. */
+	const opponentLabel = $derived.by(() => {
+		if (!settings) return '';
+		const difficulty = difficultyOf(settings.elo);
+		return difficulty ? `Maia ${difficulty.label}` : `Maia ${settings.elo}`;
+	});
+
 	const gameLabel = $derived(
 		settings
-			? `Maia ${settings.elo} · kamu ${settings.playerColor === 'white' ? 'putih' : 'hitam'} · ${timeControlLabel(settings.timeControl)}`
+			? `${opponentLabel} · kamu ${settings.playerColor === 'white' ? 'putih' : 'hitam'} · ${timeControlLabel(settings.timeControl)}`
 			: ''
 	);
 
@@ -120,7 +127,7 @@
 
 {#if game}
 	{#key gameKey}
-		<MaiaGame {model} {game} bind:orientation onsave={saveGame}>
+		<MaiaGame {model} {game} {opponentLabel} bind:orientation onsave={saveGame}>
 			{#snippet actions({ gameOver, moveCount })}
 				<!-- Bar aksi ala Lichess: ikon dengan label kecil. -->
 				<div class="grid grid-cols-2 gap-2">

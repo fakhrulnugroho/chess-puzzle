@@ -3,7 +3,31 @@ import type { MovePrediction } from './decode.ts';
 /** Level Maia yang bisa dipilih: Elo 600 sampai 2600, naik per 100. */
 export const MAIA_LEVELS: readonly number[] = Array.from({ length: 21 }, (_, i) => 600 + i * 100);
 
+/** Tingkat kesulitan main bebas. Untuk Elo tertentu, pemain diarahkan ke Ranked. */
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+/** Pilihan kesulitan main bebas, urut dari termudah; tiap Elo termasuk MAIA_LEVELS. */
+export const DIFFICULTIES: readonly { id: Difficulty; label: string; elo: number }[] = [
+	{ id: 'easy', label: 'Mudah', elo: 1000 },
+	{ id: 'medium', label: 'Sedang', elo: 1500 },
+	{ id: 'hard', label: 'Sulit', elo: 2000 }
+];
+
 export const DEFAULT_LEVEL = 1500;
+
+/** Kesulitan yang Elo-nya tepat `elo`, atau `null` (mis. partai lama dari slider Elo). */
+export function difficultyOf(elo: number): (typeof DIFFICULTIES)[number] | null {
+	return DIFFICULTIES.find((difficulty) => difficulty.elo === elo) ?? null;
+}
+
+/** Kesulitan dengan Elo terdekat; bila sama jauh, yang lebih mudah. */
+export function nearestDifficulty(elo: number): (typeof DIFFICULTIES)[number] {
+	let nearest = DIFFICULTIES[0];
+	for (const difficulty of DIFFICULTIES) {
+		if (Math.abs(difficulty.elo - elo) < Math.abs(nearest.elo - elo)) nearest = difficulty;
+	}
+	return nearest;
+}
 
 /**
  * Cara Maia memilih dari sebaran peluang langkah.

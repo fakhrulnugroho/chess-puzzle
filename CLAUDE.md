@@ -127,8 +127,11 @@ ada `load` yang mengambil data.
   worker (`maia.worker.ts`, dibungkus `MaiaClient` di `client.ts`). Model baru diunduh sesudah
   pengguna menekan "Unduh Maia" (`model.svelte.ts`), lalu disimpan di Cache API `maia-models`.
   `encode.ts`/`decode.ts` mengubah FEN ke tensor dan logit ke peluang langkah legal; `play.ts`
-  (level Elo, sampling top-p/temperature) dan `think-time.ts` (lama berpikir mirip manusia, mode
-  panik) fungsi murni teruji; `debug.ts` mencetak keputusan Maia ke console hanya saat dev.
+  (level Elo, kesulitan main bebas, sampling top-p/temperature) dan `think-time.ts` (lama
+  berpikir mirip manusia, mode panik) fungsi murni teruji; `debug.ts` mencetak keputusan Maia ke
+  console hanya saat dev. Main bebas hanya menawarkan tiga kesulitan (`DIFFICULTIES`: Mudah 1000,
+  Sedang 1500, Sulit 2000; `MaiaSetup.svelte`); Elo tertentu lewat Ranked. Partai tersimpan tetap
+  menyimpan Elo, jadi partai lama dengan Elo lain masih bisa dilanjutkan.
   Layar bermainnya `MaiaGame.svelte`; partai yang berjalan disimpan di localStorage
   `skaq:maia-game` (`chess/saved-game.ts`, versi 4, dipulihkan dengan memainkan ulang
   langkahnya). Kode ini salinan dari `../frontend/` tanpa bagian challenge dan tanpa Maia

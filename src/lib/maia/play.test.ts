@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DEFAULT_LEVEL,
+	DIFFICULTIES,
 	MAIA_LEVELS,
 	NORMAL_SAMPLING,
 	PANIC_ELO_DROP,
 	PANIC_SAMPLING,
 	chooseMove,
+	difficultyOf,
 	drawMove,
 	eloUnderPressure,
+	nearestDifficulty,
 	samplingFor
 } from './play.ts';
 
@@ -32,6 +36,43 @@ describe('MAIA_LEVELS', () => {
 		expect(MAIA_LEVELS[0]).toBe(600);
 		expect(MAIA_LEVELS.at(-1)).toBe(2600);
 		expect(MAIA_LEVELS.every((elo, i) => i === 0 || elo - MAIA_LEVELS[i - 1] === 100)).toBe(true);
+	});
+});
+
+describe('DIFFICULTIES', () => {
+	it('berisi Mudah, Sedang, Sulit dengan Elo dari MAIA_LEVELS yang urut naik', () => {
+		expect(DIFFICULTIES.map((d) => [d.label, d.elo])).toEqual([
+			['Mudah', 1000],
+			['Sedang', 1500],
+			['Sulit', 2000]
+		]);
+		expect(DIFFICULTIES.every((d) => MAIA_LEVELS.includes(d.elo))).toBe(true);
+	});
+
+	it('level bawaan adalah salah satu kesulitan', () => {
+		expect(difficultyOf(DEFAULT_LEVEL)?.id).toBe('medium');
+	});
+});
+
+describe('difficultyOf', () => {
+	it('mengenali Elo kesulitan dan menolak Elo lain', () => {
+		expect(difficultyOf(1000)?.id).toBe('easy');
+		expect(difficultyOf(2000)?.id).toBe('hard');
+		expect(difficultyOf(1700)).toBeNull();
+	});
+});
+
+describe('nearestDifficulty', () => {
+	it.each([
+		[600, 'easy'],
+		[1200, 'easy'],
+		[1250, 'easy'],
+		[1300, 'medium'],
+		[1700, 'medium'],
+		[1800, 'hard'],
+		[2600, 'hard']
+	])('Elo %i jadi %s', (elo, id) => {
+		expect(nearestDifficulty(elo).id).toBe(id);
 	});
 });
 
