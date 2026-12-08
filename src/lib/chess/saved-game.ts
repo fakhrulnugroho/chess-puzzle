@@ -4,7 +4,7 @@ import { MAIA_LEVELS } from '#lib/maia/play.ts';
 import { createClock, findTimeControl, type ClockState, type TimeControl } from './clock.ts';
 
 /** Kunci localStorage partai melawan Maia yang sedang berjalan. */
-export const SAVED_GAME_KEY = 'chess-coach:maia-game';
+export const SAVED_GAME_KEY = 'skaq:maia-game';
 
 const VERSION = 4;
 const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/;

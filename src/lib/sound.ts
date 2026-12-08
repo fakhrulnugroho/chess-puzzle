@@ -4,7 +4,7 @@ import type { Color } from 'chessground/types';
 import { LOW_TIME_MS } from './chess/clock.ts';
 
 /** Kunci localStorage: suara dan getar dimatikan pengguna ('0'). */
-export const SOUND_ENABLED_KEY = 'chess-coach:sound';
+export const SOUND_ENABLED_KEY = 'skaq:sound';
 
 /** Nama suara; berkasnya `static/sounds/<nama>.ogg` (sumber dan lisensi di LICENSE.txt). */
 export const SOUND_NAMES = [

@@ -11,7 +11,7 @@
 </script>
 
 <svelte:head>
-	<title>Beranda · Chess Puzzle</title>
+	<title>Beranda · Skaq+</title>
 </svelte:head>
 
 <section class="flex flex-col gap-6">

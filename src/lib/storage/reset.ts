@@ -10,7 +10,7 @@ import { MODEL_CACHE_NAME } from '#lib/maia/config.ts';
 import type { PuzzleDatabase } from './db.ts';
 
 /** Prefiks semua kunci localStorage aplikasi; kunci berprefiks ini ikut terhapus saat reset. */
-export const STORAGE_PREFIX = 'chess-coach:';
+export const STORAGE_PREFIX = 'skaq:';
 
 /** Bagian data yang dihapus reset. */
 export type ResetPart = 'progress' | 'downloads' | 'settings';

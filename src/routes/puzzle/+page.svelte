@@ -103,7 +103,7 @@
 </script>
 
 <svelte:head>
-	<title>Puzzle · Chess Puzzle</title>
+	<title>Puzzle · Skaq+</title>
 </svelte:head>
 
 <!-- Penanda jalur latihan yang berjalan; berupa teks, jadi tidak bergantung pada warna saja. -->

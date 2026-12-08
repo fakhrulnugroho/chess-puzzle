@@ -6,7 +6,7 @@
 import type { BandCatalogFile, CatalogBand } from './band-dataset.ts';
 
 /** Kunci localStorage: batas bawah rating band yang dipilih, mis. `'1200'`. */
-export const BAND_KEY = 'chess-coach:band';
+export const BAND_KEY = 'skaq:band';
 
 /** Band dari nilai tersimpan, atau `null` bila kosong atau tidak sah. */
 export function parseBand(value: string | null): number | null {

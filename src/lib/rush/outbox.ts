@@ -13,7 +13,7 @@ import {
 import { RushRunRejectedError } from './local.ts';
 
 /** Kunci localStorage run yang belum tersimpan di IndexedDB. */
-export const RUSH_PENDING_KEY = 'chess-coach:puzzle-rush-pending';
+export const RUSH_PENDING_KEY = 'skaq:puzzle-rush-pending';
 
 /** Jeda sebelum simpan ulang ke-n (milidetik); percobaan sesudahnya memakai nilai terakhir. */
 export const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 30000];

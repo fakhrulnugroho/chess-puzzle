@@ -10,9 +10,6 @@
 
 	let { children }: LayoutProps = $props();
 
-	/** Kunci token login dari versi lama yang masih memakai server; sudah tidak dipakai. */
-	const LEGACY_AUTH_KEY = 'chess-coach:auth';
-
 	// Header dan bottom nav AppShell bisa diatur halaman lewat useShellChrome.
 	const chrome = setShellChrome(new ShellChrome());
 
@@ -20,11 +17,6 @@
 	// perangkat (install, suara) sudah terbaca sebelum isi tampil, tanpa menggeser tata letak.
 	let ready = $state(false);
 	onMount(() => {
-		try {
-			localStorage.removeItem(LEGACY_AUTH_KEY);
-		} catch {
-			// localStorage bisa ditolak browser; token lama hanya sisa data, tidak berbahaya.
-		}
 		// Sebelum halaman dirender, agar ajakan install langsung tampil tanpa menggeser isi.
 		install.init();
 		feedback.init();
@@ -33,7 +25,7 @@
 </script>
 
 <svelte:head>
-	<title>Chess Puzzle</title>
+	<title>Skaq+</title>
 </svelte:head>
 
 <AppShell>

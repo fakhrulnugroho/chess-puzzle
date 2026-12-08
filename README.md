@@ -1,4 +1,4 @@
-# Chess Puzzle
+# Skaq+
 
 Aplikasi latihan puzzle catur yang berjalan sepenuhnya di browser dan bisa dipakai offline (PWA).
 Dua mode: sesi latihan per koleksi (pembukaan, middlegame, endgame) dan Puzzle Rush. Hasil

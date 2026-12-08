@@ -46,12 +46,12 @@ describe('band pilihan', () => {
 		expect(parseBand(value)).toBe(expected);
 	});
 
-	it('menyimpan lalu membaca kembali dengan kunci berprefiks chess-coach', () => {
+	it('menyimpan lalu membaca kembali dengan kunci berprefiks skaq', () => {
 		const storage = memoryStorage();
 		saveBand(1600, storage);
 
 		expect(storage.items.get(BAND_KEY)).toBe('1600');
-		expect(BAND_KEY.startsWith('chess-coach:')).toBe(true);
+		expect(BAND_KEY.startsWith('skaq:')).toBe(true);
 		expect(readBand(storage)).toBe(1600);
 	});
 

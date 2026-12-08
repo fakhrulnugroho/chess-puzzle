@@ -445,7 +445,7 @@
 </script>
 
 <svelte:head>
-	<title>{ref ? `Sesi ${ref.number} · ` : ''}Sesi latihan · Chess Puzzle</title>
+	<title>{ref ? `Sesi ${ref.number} · ` : ''}Sesi latihan · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

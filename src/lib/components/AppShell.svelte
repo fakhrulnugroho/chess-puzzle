@@ -29,7 +29,7 @@
 					class="flex min-h-11 items-center gap-2 font-semibold tracking-tight"
 				>
 					<img src={asset('icon.svg')} alt="" class="size-7" />
-					<span>Chess Puzzle</span>
+					<span>Skaq+</span>
 				</a>
 
 				<div class="flex items-center">

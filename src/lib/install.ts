@@ -1,7 +1,7 @@
 // Logika murni untuk UI install ke layar utama. State-nya ada di install.svelte.ts.
 
 /** Kunci localStorage: kartu ajakan install di Beranda sudah ditutup pengguna. */
-export const INSTALL_DISMISSED_KEY = 'chess-coach:install-card-dismissed';
+export const INSTALL_DISMISSED_KEY = 'skaq:install-card-dismissed';
 
 /**
  * `ios`: install hanya lewat menu Bagikan, tanpa API yang bisa dipicu dari kode.

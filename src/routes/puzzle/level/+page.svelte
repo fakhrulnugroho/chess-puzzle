@@ -112,7 +112,7 @@
 </script>
 
 <svelte:head>
-	<title>Level · Chess Puzzle</title>
+	<title>Level · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

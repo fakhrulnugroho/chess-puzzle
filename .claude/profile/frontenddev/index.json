@@ -1,6 +1,6 @@
 {
   "plugin": "frontenddev",
-  "project": "chess-puzzle",
+  "project": "skaq-plus",
   "stack": "sveltekit",
   "platform": "SvelteKit",
   "framework": "SvelteKit 3.4 + Svelte 5.60",

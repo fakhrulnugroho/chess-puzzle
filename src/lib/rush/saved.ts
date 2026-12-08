@@ -6,7 +6,7 @@ import { isRushMode, type RushPuzzle } from '#lib/api/puzzle-rush.ts';
 import { MAX_PUZZLE_MS, type RushAttempt, type RushRunState } from './rules.ts';
 
 /** Kunci localStorage run Puzzle Rush yang sedang berjalan. */
-export const RUSH_RUN_KEY = 'chess-coach:puzzle-rush-run';
+export const RUSH_RUN_KEY = 'skaq:puzzle-rush-run';
 
 const VERSION = 1;
 

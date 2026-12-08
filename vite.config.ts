@@ -56,9 +56,9 @@ export default defineConfig({
 				},
 				manifest: {
 					id: '/',
-					name: 'Chess Puzzle',
-					short_name: 'Puzzle',
-					description: 'Latihan puzzle catur harian.',
+					name: 'Skaq+',
+					short_name: 'Skaq+',
+					description: 'Latihan taktik dan tanding catur.',
 					lang: 'id',
 					start_url: '/',
 					scope: '/',

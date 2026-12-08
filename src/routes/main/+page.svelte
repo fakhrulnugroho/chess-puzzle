@@ -111,7 +111,7 @@
 </script>
 
 <svelte:head>
-	<title>Lawan Maia · Chess Puzzle</title>
+	<title>Lawan Maia · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

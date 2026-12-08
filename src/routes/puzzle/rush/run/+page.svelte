@@ -59,7 +59,7 @@
 </script>
 
 <svelte:head>
-	<title>Detail run · Puzzle Rush · Chess Puzzle</title>
+	<title>Detail run · Puzzle Rush · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

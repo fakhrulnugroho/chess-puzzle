@@ -6,7 +6,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { PracticeRun } from '#lib/api/practice.ts';
 import type { RushRun } from '#lib/api/puzzle-rush.ts';
 
-export const DB_NAME = 'chess-puzzle';
+export const DB_NAME = 'skaq';
 export const DB_VERSION = 4;
 
 /** Run latihan seperti tersimpan: `PracticeRun` tanpa `summary`, yang dihitung saat dibaca. */

@@ -151,7 +151,7 @@
 </script>
 
 <svelte:head>
-	<title>{ref ? `Riwayat sesi ${ref.number} · ` : ''}Riwayat sesi · Chess Puzzle</title>
+	<title>{ref ? `Riwayat sesi ${ref.number} · ` : ''}Riwayat sesi · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

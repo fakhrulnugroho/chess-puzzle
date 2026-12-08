@@ -53,7 +53,7 @@
 </script>
 
 <svelte:head>
-	<title>Pengaturan · Chess Puzzle</title>
+	<title>Pengaturan · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

@@ -164,7 +164,7 @@
 </script>
 
 <svelte:head>
-	<title>{title} · Chess Puzzle</title>
+	<title>{title} · Skaq+</title>
 </svelte:head>
 
 {#snippet topBar()}

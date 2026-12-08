@@ -7,7 +7,7 @@ import { DATASET_VERSION, type BandFile, type CatalogBand } from '#lib/puzzle/ba
 import { DataNotFoundError } from './files.ts';
 
 /** Nama cache berkas band di Cache API. */
-export const BAND_CACHE_NAME = 'chess-coach-bands';
+export const BAND_CACHE_NAME = 'skaq-bands';
 
 export interface BandStoreOptions {
 	fetch: typeof fetch;

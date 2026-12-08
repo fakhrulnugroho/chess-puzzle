@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Aplikasi latihan puzzle catur berbentuk PWA mobile-first. SvelteKit 3 (Svelte 5 runes),
+Skaq+: aplikasi latihan puzzle catur berbentuk PWA mobile-first. SvelteKit 3 (Svelte 5 runes),
 Tailwind CSS v4 murni, `adapter-static`, dan `@vite-pwa/sveltekit` v2.
 
 Repo ini fork dari `../frontend/` yang dipangkas jadi khusus puzzle (sesi latihan dan Puzzle
@@ -58,8 +58,7 @@ Semua berjalan di browser: tidak ada `+page.server.ts`, `+server.ts`, atau env p
 ada `load` yang mengambil data.
 
 - **Tanpa gerbang login**: semua halaman terbuka. `+layout.svelte` baru merender halaman sesudah
-  `onMount` (HTML prerender-nya kosong) agar state perangkat terbaca lebih dulu, dan di situ
-  juga menghapus kunci token lama `chess-coach:auth` dari versi yang memakai server.
+  `onMount` (HTML prerender-nya kosong) agar state perangkat terbaca lebih dulu.
 - **Tipe dan helper domain** (`src/lib/api/`): bukan klien HTTP lagi. Isinya tipe payload
   (snake_case, bentuk lama dari api) dan fungsi murni per domain (`puzzle.ts`, `practice.ts`,
   `puzzle-rush.ts`), `http.ts` (`ApiError` dan `RequestOptions`), dan `client.ts`, tempat instans
@@ -75,9 +74,9 @@ ada `load` yang mengambil data.
   `src/lib/build/pipeline.ts`), yang menolak data tidak konsisten. `src/lib/puzzle/local.ts`
   membacanya dengan bentuk respons api lama: katalog lewat `src/lib/data/files.ts` (dimuat sekali,
   dipakai bersama Puzzle Rush), berkas band lewat `src/lib/data/bands.ts`. Berkas band diambil saat
-  pertama dibutuhkan lalu disimpan di Cache API (`chess-coach-bands`), dan sekali per sesi aplikasi
+  pertama dibutuhkan lalu disimpan di Cache API (`skaq-bands`), dan sekali per sesi aplikasi
   berkas yang tidak lagi disebut katalog dibuang (`prune`). Band pilihan pengguna disimpan di
-  localStorage (`chess-coach:band`) lewat `src/lib/puzzle/band.ts`, yang juga memuat nama tingkat
+  localStorage (`skaq:band`) lewat `src/lib/puzzle/band.ts`, yang juga memuat nama tingkat
   band dan ringkasannya; halaman `/puzzle/band` memilih, mengunduh, dan menghapus band.
 - **Pool Puzzle Rush** (`static/data/rush.json`): bucket rating beserta puzzle-nya dan langkah
   tangga tiap mode, disusun `src/lib/rush/pool.ts` dengan pemeriksaan bucket, urutan, dan tangga.
@@ -93,7 +92,7 @@ ada `load` yang mengambil data.
   sedangkan data yang sudah ada selalu menulisnya sesudah dorongan dua langkah, dan riwayat
   latihan merujuk puzzle lewat id serta isi sesi, jadi hasil build tidak boleh bergeser tanpa
   sengaja. Mengubah aturan seleksi atau ukuran sesi mengubah isi sesi dan memutus riwayat latihan.
-- **IndexedDB** (`src/lib/storage/db.ts`): database `chess-puzzle` versi 4, satu-satunya salinan
+- **IndexedDB** (`src/lib/storage/db.ts`): database `skaq` versi 4, satu-satunya salinan
   data yang dicatat di perangkat. Store `practice_band_runs` (versi 4, autoIncrement `id`, index
   `session` `[collection, band, session_number]` dan `status`) menyimpan run latihan beserta
   puzzle-nya tanpa `summary`; tiap puzzle run membawa salinan isinya (`content`: fen, langkah,
@@ -128,7 +127,7 @@ ada `load` yang mengambil data.
   (level Elo, sampling top-p/temperature) dan `think-time.ts` (lama berpikir mirip manusia, mode
   panik) fungsi murni teruji; `debug.ts` mencetak keputusan Maia ke console hanya saat dev.
   Layar bermainnya `MaiaGame.svelte`; partai yang berjalan disimpan di localStorage
-  `chess-coach:maia-game` (`chess/saved-game.ts`, versi 4, dipulihkan dengan memainkan ulang
+  `skaq:maia-game` (`chess/saved-game.ts`, versi 4, dipulihkan dengan memainkan ulang
   langkahnya). Kode ini salinan dari `../frontend/` tanpa bagian challenge (props `onover`/`ended`
   di `MaiaGame` dibuang).
 - **Pengambilan data** ada di halaman: `$effect` + `AbortController`, dengan `attempt` counter
@@ -139,13 +138,13 @@ ada `load` yang mengambil data.
   (`shell.svelte.ts` via `createContext`, `install.svelte.ts`, `sound.svelte.ts`).
 - **Catur**: `chess.js` untuk aturan, `chessground` untuk papan; `src/lib/chess/rules.ts` adaptor
   di antara keduanya, dan `ChessBoard.svelte` hanya menampilkan posisi lalu memanggil `onmove`.
-- **localStorage** memakai kunci berprefiks `chess-coach:` yang didefinisikan sebagai konstanta
+- **localStorage** memakai kunci berprefiks `skaq:` yang didefinisikan sebagai konstanta
   `*_KEY` di modul pemiliknya; cek kunci yang ada sebelum menambah yang baru. Prefiks itu wajib:
-  reset data hanya menghapus kunci berprefiks `chess-coach:`.
+  reset data hanya menghapus kunci berprefiks `skaq:`.
 - **Reset data** (`src/lib/storage/reset.ts`, dipanggil dari `/pengaturan`): mengosongkan semua
   store IndexedDB dalam satu transaksi (database tidak dihapus karena koneksi bersama masih
-  terbuka), menghapus cache `chess-coach-bands` dan `maia-models`, dan menghapus kunci
-  localStorage berprefiks `chess-coach:`. Precache service worker dan cache runtime `ort-wasm`
+  terbuka), menghapus cache `skaq-bands` dan `maia-models`, dan menghapus kunci
+  localStorage berprefiks `skaq:`. Precache service worker dan cache runtime `ort-wasm`
   tidak disentuh. Sesudahnya halaman dimuat ulang penuh,
   karena beberapa modul menyimpan salinan data di memori. Penyimpanan baru di luar ketiga tempat
   itu harus ditambahkan ke reset.
