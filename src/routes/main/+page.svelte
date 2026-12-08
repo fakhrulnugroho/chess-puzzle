@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import type { Color } from 'chessground/types';
-	import { resolve } from '$app/paths';
-	import { ArrowUpDown, RotateCcw, Trophy } from '@lucide/svelte';
+	import { ArrowUpDown, RotateCcw } from '@lucide/svelte';
 	import MaiaGame from '#lib/components/MaiaGame.svelte';
 	import MaiaModelPanel from '#lib/components/MaiaModelPanel.svelte';
 	import MaiaSetup from '#lib/components/MaiaSetup.svelte';
@@ -171,17 +170,7 @@
 {:else}
 	<!-- Persiapan partai: tanpa pratinjau papan agar tombol Mulai muat di layar 360×640. -->
 	<section class="flex flex-col gap-6">
-		<!-- Ranked di baris judul, agar tombol Mulai tetap muat di layar 360×640. -->
-		<div class="flex items-center justify-between gap-3">
-			<h1 class="text-2xl font-bold tracking-tight">Lawan Maia</h1>
-			<a
-				href={resolve('/main/ranked')}
-				class="flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface-raised px-3 text-sm font-semibold transition-opacity active:opacity-80"
-			>
-				<Trophy class="size-4 text-accent" aria-hidden="true" />
-				<span>Ranked</span>
-			</a>
-		</div>
+		<h1 class="text-2xl font-bold tracking-tight">Lawan Maia</h1>
 
 		<MaiaModelPanel {model} />
 

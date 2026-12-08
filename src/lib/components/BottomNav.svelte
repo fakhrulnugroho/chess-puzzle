@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { isActive, navItems } from '#lib/nav.ts';
+	import { activeHref, navItems } from '#lib/nav.ts';
+
+	const current = $derived(activeHref(page.url.pathname, navItems));
 </script>
 
 <!-- Navigasi utama di semua ukuran layar, selebar kolom aplikasi. Tinggi = --app-nav-h. -->
@@ -11,7 +13,7 @@
 >
 	<ul class="grid" style:grid-template-columns="repeat({navItems.length}, minmax(0, 1fr))">
 		{#each navItems as item (item.href)}
-			{@const active = isActive(page.url.pathname, item.href)}
+			{@const active = item.href === current}
 			<li>
 				<a
 					href={resolve(item.href)}

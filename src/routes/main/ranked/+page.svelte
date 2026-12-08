@@ -15,8 +15,6 @@
 	} from '@lucide/svelte';
 	import LevelIcon from '#lib/components/LevelIcon.svelte';
 	import MaiaModelPanel from '#lib/components/MaiaModelPanel.svelte';
-	import TopBar from '#lib/components/TopBar.svelte';
-	import { useShellChrome } from '#lib/shell.svelte.ts';
 	import { rankedApi } from '#lib/api/client.ts';
 	import type { RankedChallenge } from '#lib/api/ranked.ts';
 	import { createGame } from '#lib/chess/saved-game.ts';
@@ -62,8 +60,6 @@
 	const model = new MaiaModel();
 	let modelCached = $state<boolean | null>(null);
 	const canPlay = $derived(modelCached === true || model.state === 'ready');
-
-	useShellChrome(() => ({ header: topBar }));
 
 	onMount(() => {
 		void isModelCached().then((cached) => {
@@ -179,11 +175,8 @@
 	<title>Ranked · Skaq+</title>
 </svelte:head>
 
-{#snippet topBar()}
-	<TopBar title="Ranked" eyebrow="Lawan Maia" back="/main" backLabel="Lawan Maia" />
-{/snippet}
-
 <section class="flex flex-col gap-6">
+	<h1 class="text-2xl font-bold tracking-tight">Ranked</h1>
 	<p class="text-fg-muted">
 		Naik dari Pion sampai Raja melawan Maia selevel ratingmu. Menang +{RATING_DELTA.win}, kalah −{Math.abs(
 			RATING_DELTA.loss
