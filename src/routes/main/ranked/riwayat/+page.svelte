@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { ChevronDown, LoaderCircle, RefreshCw } from '@lucide/svelte';
+	import { resolve } from '$app/paths';
+	import { ChevronDown, LoaderCircle, Play, RefreshCw } from '@lucide/svelte';
 	import CopyPgnButton from '#lib/components/CopyPgnButton.svelte';
 	import LevelIcon from '#lib/components/LevelIcon.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
@@ -45,6 +46,10 @@
 		completed: 'Lolos',
 		abandoned: 'Diakhiri'
 	};
+
+	/** Tombol ikon di ujung baris game. */
+	const iconButton =
+		'flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface hover:text-fg active:opacity-80';
 </script>
 
 <svelte:head>
@@ -138,11 +143,19 @@
 									</span>
 								{/if}
 								{#if pgn}
-									<CopyPgnButton
-										{pgn}
-										compact
-										class="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface hover:text-fg active:opacity-80"
-									/>
+									<span class="-mr-2.5 flex shrink-0">
+										<a
+											href="{resolve(
+												'/main/ranked/riwayat/game'
+											)}?c={challenge.id}&g={game.game_number}"
+											aria-label="Putar ulang game #{game.game_number}"
+											title="Putar ulang"
+											class={iconButton}
+										>
+											<Play class="size-5" aria-hidden="true" />
+										</a>
+										<CopyPgnButton {pgn} compact class={iconButton} />
+									</span>
 								{/if}
 							</li>
 						{/each}

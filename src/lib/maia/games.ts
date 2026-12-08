@@ -19,6 +19,14 @@ export class MaiaGameRejectedError extends Error {
 	}
 }
 
+/** Partai main bebas tidak ada di riwayat perangkat. */
+export class MaiaGameNotFoundError extends Error {
+	constructor(message = 'Partai ini tidak ada di riwayat.') {
+		super(message);
+		this.name = 'MaiaGameNotFoundError';
+	}
+}
+
 /** Body pencatatan partai yang sudah selesai pada `endedAt`; `null` selama partai berjalan. */
 export function maiaGameRequest(game: GameState, endedAt: number): RecordMaiaGameRequest | null {
 	const { settings } = game;
@@ -99,6 +107,14 @@ export function createLocalMaiaGamesApi(options: LocalMaiaGamesApiOptions) {
 			const id = await tx.store.add(fresh as StoredMaiaGame);
 			await tx.done;
 			return { ...fresh, id };
+		},
+
+		/** Partai tercatat dengan `id` itu; `MaiaGameNotFoundError` bila tidak ada. */
+		get: async (id: number): Promise<MaiaGameRecord> => {
+			const db = await options.db();
+			const game = await db.get('maia_games', id);
+			if (!game) throw new MaiaGameNotFoundError();
+			return game;
 		},
 
 		/** Semua partai yang tercatat, yang terbaru dulu. */

@@ -20,6 +20,12 @@ export function difficultyOf(elo: number): (typeof DIFFICULTIES)[number] | null 
 	return DIFFICULTIES.find((difficulty) => difficulty.elo === elo) ?? null;
 }
 
+/** Nama Maia di layar: nama kesulitannya, atau Elo-nya untuk partai lama dari slider Elo. */
+export function maiaOpponentLabel(elo: number): string {
+	const difficulty = difficultyOf(elo);
+	return difficulty ? `Maia ${difficulty.label}` : `Maia ${elo}`;
+}
+
 /** Kesulitan dengan Elo terdekat; bila sama jauh, yang lebih mudah. */
 export function nearestDifficulty(elo: number): (typeof DIFFICULTIES)[number] {
 	let nearest = DIFFICULTIES[0];

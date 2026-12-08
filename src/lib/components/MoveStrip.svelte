@@ -2,11 +2,20 @@
 	type Props = {
 		/** Langkah partai dalam notasi SAN, urut dari langkah pertama putih. */
 		moves: string[];
+		/**
+		 * Indeks langkah yang disorot, mis. posisi yang sedang dilihat di replay; `-1` untuk posisi
+		 * awal. Bawaannya langkah terakhir.
+		 */
+		current?: number;
+		/** Bila diisi, langkah bisa diketuk untuk melompat ke posisi sesudahnya (indeks langkah). */
+		onselect?: (index: number) => void;
 	};
 
-	let { moves }: Props = $props();
+	let { moves, current, onselect }: Props = $props();
 
 	let scroller = $state<HTMLOListElement>();
+
+	const active = $derived(current ?? moves.length - 1);
 
 	/** Langkah dikelompokkan per nomor langkah: putih lalu hitam. */
 	const pairs = $derived.by(() => {
@@ -17,27 +26,48 @@
 		return result;
 	});
 
-	// Langkah terbaru selalu terlihat: gulir ke ujung kanan setiap ada langkah baru.
+	// Langkah yang disorot selalu terlihat: tanpa `current`, gulir ke ujung kanan setiap ada
+	// langkah baru; dengan `current`, langkah itu ditaruh di tengah strip.
 	$effect(() => {
 		void moves.length;
-		scroller?.scrollTo({ left: scroller.scrollWidth });
+		if (!scroller) return;
+		if (current === undefined) {
+			scroller.scrollTo({ left: scroller.scrollWidth });
+			return;
+		}
+		const item = scroller.querySelector<HTMLElement>('[aria-current="step"]');
+		const left = item ? item.offsetLeft - (scroller.clientWidth - item.offsetWidth) / 2 : 0;
+		scroller.scrollTo({ left, behavior: 'smooth' });
 	});
 </script>
 
 {#snippet ply(san: string, index: number)}
-	<span
-		class="rounded px-1 {index === moves.length - 1 ? 'bg-accent-soft font-semibold text-fg' : ''}"
-		aria-current={index === moves.length - 1 ? 'step' : undefined}
-	>
-		{san}
-	</span>
+	{@const highlighted = index === active}
+	{@const classes = `rounded px-1 ${highlighted ? 'bg-accent-soft font-semibold text-fg' : ''}`}
+	{#if onselect}
+		<button
+			type="button"
+			onclick={() => onselect(index)}
+			class="{classes} {highlighted ? '' : 'hover:bg-surface-raised'}"
+			aria-current={highlighted ? 'step' : undefined}
+		>
+			{san}
+		</button>
+	{:else}
+		<span class={classes} aria-current={highlighted ? 'step' : undefined}>
+			{san}
+		</span>
+	{/if}
 {/snippet}
 
-<!-- Daftar langkah satu baris ala Lichess; hanya untuk dibaca, tidak memundurkan posisi. -->
+<!--
+	Daftar langkah satu baris ala Lichess. Tanpa `onselect` hanya untuk dibaca; dengan `onselect`
+	(replay) tiap langkah bisa diketuk untuk melompat ke posisinya.
+-->
 <ol
 	bind:this={scroller}
 	aria-label="Daftar langkah"
-	class="-mx-4 flex h-8 shrink-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto px-4 text-sm whitespace-nowrap tabular-nums"
+	class="relative -mx-4 flex h-8 shrink-0 [scrollbar-width:none] items-center gap-2 overflow-x-auto px-4 text-sm whitespace-nowrap tabular-nums"
 >
 	{#each pairs as pair (pair.number)}
 		<li class="flex items-center">

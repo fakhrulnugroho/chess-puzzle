@@ -139,16 +139,23 @@ ada `load` yang mengambil data.
   tanpa bagian challenge dan tanpa Maia menyerah (`resign.ts`); prop opsional `ended` di
   `MaiaGame` dipakai Ranked. Partai main bebas yang selesai di papan atau karena waktu (`onover`)
   dicatat ke `maia_games` lewat `maia/games.ts` (`maiaGamesApi`), idempoten per `client_game_id`
-  (`GameState.id`); partai yang ditinggal sebelum selesai tidak dicatat. Belum ada halaman
-  riwayatnya.
+  (`GameState.id`); partai yang ditinggal sebelum selesai tidak dicatat. Riwayatnya di
+  `/main/riwayat` (link dari layar persiapan `/main`).
 - **PGN** (`src/lib/chess/pgn.ts`, `buildPgn`): dibentuk dari langkah UCI dengan tag
   Event/Date/White/Black/Result/Elo/TimeControl/Termination (tanggal UTC, pemain bernama
   `Pemain`) dan komentar `[%clk]` dari lama tiap ply untuk partai berjam. PGN disimpan di record
   saat partai dicatat: `maia_games.pgn` dan `RankedGame.pgn` (diisi `rate()`); game Ranked yang
   dinilai sebelum itu dibentuk saat dibaca (`ranked/pgn.ts`, `storedRankedPgn`). Hasil dan cara
   berakhir partai dihitung `chess/ending.ts` (`gameEnding`) untuk kedua mode. Tombol
-  `CopyPgnButton.svelte` menyalinnya di layar akhir main bebas, layar akhir Ranked, dan riwayat
-  Ranked.
+  `CopyPgnButton.svelte` menyalinnya di layar akhir main bebas, layar akhir Ranked, dan kedua
+  halaman riwayat.
+- **Putar ulang** (`src/lib/chess/replay.ts`, `GameReplay.svelte`): partai dengan PGN tersimpan
+  diputar ulang maju/mundur di papan yang hanya dilihat, tanpa engine atau analisis. `parseReplay`
+  membaca PGN dengan chess.js lalu menyiapkan posisi tiap ply sekaligus. Halamannya
+  `/main/riwayat/partai?id=<id>` (id `maia_games`) dan `/main/ranked/riwayat/game?c=<id>&g=<n>`
+  (id tahap dan nomor game), dibuka dari tombol putar ulang di halaman riwayat masing-masing;
+  layar ini memakai mode fokus (bottom nav disembunyikan). `MoveStrip` menerima
+  `current`/`onselect` untuk replay.
 - **Ranked** (`/main/ranked`, `src/lib/ranked/`): Maia challenge dari api tanpa analisis engine.
   Enam tahap Pion sampai Raja (`stages.ts`, nama dari `bandTier`; 600→800, 800→1200, …,
   2400→2600) terbuka berurutan: tahap berikutnya baru bisa dimulai sesudah tahap sebelumnya lolos

@@ -117,6 +117,26 @@ export function gameResultLabel(game: Pick<RankedGame, 'result' | 'termination'>
 	return how ? `${RESULT_LABELS[game.result]} · ${how}` : RESULT_LABELS[game.result];
 }
 
+/** Rujukan satu game Ranked, dari query `?c=<id tahap>&g=<nomor game>` halaman putar ulang. */
+export interface RankedGameRef {
+	challengeId: number;
+	gameNumber: number;
+}
+
+/** Bilangan bulat positif dari teks query, atau `null`. */
+function positiveInt(value: string | null): number | null {
+	if (!value || !/^[1-9]\d*$/.test(value)) return null;
+	const number = Number(value);
+	return Number.isSafeInteger(number) ? number : null;
+}
+
+/** Rujukan game dari nilai query `c` dan `g`; `null` bila salah satunya bukan bilangan positif. */
+export function parseRankedGameRef(c: string | null, g: string | null): RankedGameRef | null {
+	const challengeId = positiveInt(c);
+	const gameNumber = positiveInt(g);
+	return challengeId !== null && gameNumber !== null ? { challengeId, gameNumber } : null;
+}
+
 /** Tanggal untuk riwayat, mis. `8 Des 2026`; `–` bila tidak terbaca. */
 export function formatRankedDate(iso: string, timeZone?: string): string {
 	const date = new Date(iso);

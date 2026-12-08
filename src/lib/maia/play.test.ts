@@ -10,6 +10,7 @@ import {
 	difficultyOf,
 	drawMove,
 	eloUnderPressure,
+	maiaOpponentLabel,
 	nearestDifficulty,
 	samplingFor
 } from './play.ts';
@@ -59,6 +60,13 @@ describe('difficultyOf', () => {
 		expect(difficultyOf(1000)?.id).toBe('easy');
 		expect(difficultyOf(2000)?.id).toBe('hard');
 		expect(difficultyOf(1700)).toBeNull();
+	});
+});
+
+describe('maiaOpponentLabel', () => {
+	it('nama kesulitan, atau Elo untuk partai lama', () => {
+		expect(maiaOpponentLabel(1500)).toBe('Maia Sedang');
+		expect(maiaOpponentLabel(1700)).toBe('Maia 1700');
 	});
 });
 

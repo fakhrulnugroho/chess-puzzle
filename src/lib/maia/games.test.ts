@@ -5,6 +5,7 @@ import { createGame, type GameState } from '#lib/chess/saved-game.ts';
 import { openPuzzleDb, type PuzzleDatabase } from '#lib/storage/db.ts';
 import {
 	createLocalMaiaGamesApi,
+	MaiaGameNotFoundError,
 	MaiaGameRejectedError,
 	maiaGamePgn,
 	maiaGameRequest
@@ -121,6 +122,17 @@ describe('createLocalMaiaGamesApi', () => {
 
 		expect(again).toEqual(first);
 		expect(await api.list()).toHaveLength(1);
+	});
+
+	it('mengambil satu partai lewat id', async () => {
+		const api = setup();
+		const request = maiaGameRequest(played(FOOLS_MATE), ENDED_AT);
+		if (!request) throw new Error('partai belum selesai');
+
+		const saved = await api.record(request);
+
+		expect(await api.get(saved.id)).toEqual(saved);
+		await expect(api.get(saved.id + 1)).rejects.toBeInstanceOf(MaiaGameNotFoundError);
 	});
 
 	it('yang terbaru dulu', async () => {

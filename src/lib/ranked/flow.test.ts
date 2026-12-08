@@ -7,6 +7,7 @@ import {
 	endingRequest,
 	formatRankedDate,
 	gameResultLabel,
+	parseRankedGameRef,
 	rankedErrorMessage,
 	rankedGameSettings,
 	resignRequest,
@@ -152,5 +153,25 @@ describe('label', () => {
 	it('tanggal riwayat', () => {
 		expect(formatRankedDate('2026-12-08T10:00:00Z', 'Asia/Jakarta')).toBe('8 Des 2026');
 		expect(formatRankedDate('bukan tanggal')).toBe('–');
+	});
+});
+
+describe('parseRankedGameRef', () => {
+	it('tahap dan nomor game yang sah', () => {
+		expect(parseRankedGameRef('3', '12')).toEqual({ challengeId: 3, gameNumber: 12 });
+	});
+
+	it.each([
+		[null, '1'],
+		['1', null],
+		['', '1'],
+		['0', '1'],
+		['1', '-2'],
+		['1', '01'],
+		['abc', '1'],
+		['1.5', '1'],
+		['99999999999999999999', '1']
+	])('c=%s, g=%s → null', (c, g) => {
+		expect(parseRankedGameRef(c, g)).toBeNull();
 	});
 });

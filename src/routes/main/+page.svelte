@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onDestroy, onMount } from 'svelte';
 	import type { Color } from 'chessground/types';
-	import { ArrowUpDown, RotateCcw } from '@lucide/svelte';
+	import { ArrowUpDown, ChevronRight, History, RotateCcw } from '@lucide/svelte';
 	import CopyPgnButton from '#lib/components/CopyPgnButton.svelte';
 	import MaiaGame from '#lib/components/MaiaGame.svelte';
 	import MaiaModelPanel from '#lib/components/MaiaModelPanel.svelte';
@@ -20,7 +21,7 @@
 	import { timeControlLabel, type TimeControl } from '#lib/chess/clock.ts';
 	import { maiaGamePgn, maiaGameRequest } from '#lib/maia/games.ts';
 	import { MaiaModel } from '#lib/maia/model.svelte.ts';
-	import { DEFAULT_LEVEL, difficultyOf } from '#lib/maia/play.ts';
+	import { DEFAULT_LEVEL, maiaOpponentLabel } from '#lib/maia/play.ts';
 
 	const model = new MaiaModel();
 
@@ -39,12 +40,7 @@
 	/** Partai yang selesai gagal dicatat ke riwayat perangkat. */
 	let recordFailed = $state(false);
 
-	/** Nama Maia: nama kesulitan, atau Elo-nya untuk partai lama dari slider Elo. */
-	const opponentLabel = $derived.by(() => {
-		if (!settings) return '';
-		const difficulty = difficultyOf(settings.elo);
-		return difficulty ? `Maia ${difficulty.label}` : `Maia ${settings.elo}`;
-	});
+	const opponentLabel = $derived(settings ? maiaOpponentLabel(settings.elo) : '');
 
 	const gameLabel = $derived(
 		settings
@@ -218,5 +214,14 @@
 		{#if model.state === 'ready'}
 			<MaiaSetup initialElo={lastElo} initialTimeControl={lastTimeControl} onstart={startGame} />
 		{/if}
+
+		<a
+			href={resolve('/main/riwayat')}
+			class="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface-raised px-4 py-3 transition-colors hover:bg-surface active:bg-surface"
+		>
+			<History class="size-5 shrink-0 text-fg-muted" aria-hidden="true" />
+			<span class="min-w-0 flex-1 font-medium">Riwayat partai</span>
+			<ChevronRight class="size-4 shrink-0 text-fg-muted" aria-hidden="true" />
+		</a>
 	</section>
 {/if}
