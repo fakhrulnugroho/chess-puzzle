@@ -95,8 +95,42 @@ describe('openPuzzleDb', () => {
 		old.close();
 
 		const db = await open(name);
-		expect([...db.objectStoreNames]).toEqual(['practice_band_runs', 'rush_runs']);
+		expect([...db.objectStoreNames]).toEqual([
+			'practice_band_runs',
+			'ranked_challenges',
+			'rush_runs'
+		]);
 		expect(await db.count('practice_band_runs')).toBe(0);
 		expect(await db.count('rush_runs')).toBe(1);
+	});
+
+	it('versi 4 naik ke versi 5: store Ranked ditambahkan, run latihan dan rush tetap', async () => {
+		const name = `db-v4-${++counter}`;
+		const old = await openDB(name, 4, {
+			upgrade(db) {
+				const runs = db.createObjectStore('practice_band_runs', {
+					keyPath: 'id',
+					autoIncrement: true
+				});
+				runs.createIndex('session', ['collection', 'band', 'session_number']);
+				runs.createIndex('status', 'status');
+				const rush = db.createObjectStore('rush_runs', { keyPath: 'id', autoIncrement: true });
+				rush.createIndex('client_run_id', 'client_run_id', { unique: true });
+			}
+		});
+		await old.add('practice_band_runs', { collection: 'mate-in-1', band: 800, status: 'running' });
+		await old.add('rush_runs', { client_run_id: 'x', mode: 'blitz_3m' });
+		old.close();
+
+		const db = await open(name);
+		expect(db.version).toBe(5);
+		expect(await db.count('practice_band_runs')).toBe(1);
+		expect(await db.count('rush_runs')).toBe(1);
+		const tx = db.transaction('ranked_challenges');
+		expect(tx.store.keyPath).toBe('id');
+		expect(tx.store.autoIncrement).toBe(true);
+		expect(tx.store.index('status').keyPath).toBe('status');
+		expect(tx.store.index('stage').keyPath).toBe('stage');
+		await tx.done;
 	});
 });

@@ -2,7 +2,13 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BAND_CACHE_NAME } from '#lib/data/bands.ts';
 import { MODEL_CACHE_NAME } from '#lib/maia/config.ts';
-import { openPuzzleDb, type NewPracticeRun, type NewRushRun, type PuzzleDatabase } from './db.ts';
+import {
+	openPuzzleDb,
+	type NewPracticeRun,
+	type NewRankedChallenge,
+	type NewRushRun,
+	type PuzzleDatabase
+} from './db.ts';
 import { resetDeviceData, STORAGE_PREFIX } from './reset.ts';
 
 let counter = 0;
@@ -28,6 +34,11 @@ async function filledDb() {
 		mode: 'three-minutes',
 		puzzles: []
 	} as unknown as NewRushRun as never);
+	await db.add('ranked_challenges', {
+		stage: 'pawn',
+		status: 'active',
+		games: []
+	} as unknown as NewRankedChallenge as never);
 	return db;
 }
 
@@ -67,6 +78,7 @@ describe('resetDeviceData', () => {
 		expect(result.failed).toEqual([]);
 		expect(await db.count('practice_band_runs')).toBe(0);
 		expect(await db.count('rush_runs')).toBe(0);
+		expect(await db.count('ranked_challenges')).toBe(0);
 		expect(db.objectStoreNames.contains('practice_band_runs')).toBe(true);
 		await db.add('rush_runs', {
 			client_run_id: 'run-2',

@@ -3,6 +3,7 @@ import { createBandStore } from '#lib/data/bands.ts';
 import { createDataFiles } from '#lib/data/files.ts';
 import { createLocalPracticeApi } from '#lib/practice/local.ts';
 import { createLocalPuzzleApi } from '#lib/puzzle/local.ts';
+import { createLocalRankedApi } from '#lib/ranked/local.ts';
 import { createLocalRushApi } from '#lib/rush/local.ts';
 import { RUSH_POOL_PATH, type RushPoolFile } from '#lib/rush/pool.ts';
 import { puzzleDb } from '#lib/storage/db.ts';
@@ -46,3 +47,6 @@ export const puzzleRushApi = createLocalRushApi({
 	db: puzzleDb,
 	loadPool: () => dataFiles.load<RushPoolFile>(RUSH_POOL_PATH)
 });
+
+/** Ranked melawan Maia: tahap dan game-nya di IndexedDB. */
+export const rankedApi = createLocalRankedApi({ db: puzzleDb });

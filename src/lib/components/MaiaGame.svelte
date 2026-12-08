@@ -53,13 +53,28 @@
 		game: GameState;
 		/** Dipanggil setiap partai berubah, agar pemanggil bisa menyimpannya. */
 		onsave: (game: GameState) => void;
+		/**
+		 * Dipanggil sekali saat partai berakhir di papan atau karena waktu habis, termasuk partai yang
+		 * ternyata sudah berakhir saat dipulihkan. Tidak dipanggil untuk `ended`.
+		 */
+		onover?: (game: GameState) => void;
+		/** Partai dihentikan dari luar (mis. menyerah): jam dibekukan dan papan dikunci. */
+		ended?: boolean;
 		/** Warna di sisi bawah papan. */
 		orientation: Color;
 		/** Isi bar aksi di dasar layar, atau hasil partai sesudah selesai. */
 		actions: Snippet<[GameActionsState]>;
 	};
 
-	let { model, game, onsave, orientation = $bindable(), actions }: Props = $props();
+	let {
+		model,
+		game,
+		onsave,
+		onover,
+		ended = false,
+		orientation = $bindable(),
+		actions
+	}: Props = $props();
 
 	/** Selang pembaruan tampilan jam dan pemeriksaan waktu habis. */
 	const CLOCK_TICK_MS = 100;
@@ -70,8 +85,10 @@
 
 	// chess.js adalah sumber kebenaran aturan; state di bawah hanya cerminannya untuk UI.
 	const chess = initial.chess;
-	// Naik setiap kali waktu habis atau komponen dilepas; hasil Maia generasi lama dibuang.
+	// Naik setiap kali partai dihentikan atau komponen dilepas; hasil Maia generasi lama dibuang.
 	let generation = 0;
+	/** Partai yang berakhir sudah dilaporkan lewat `onover`. */
+	let reported = false;
 	/** Lama berpikir Maia yang sudah diundi untuk gilirannya sekarang; ikut disimpan. */
 	let engineThink: EngineThink | null = initial.engineThink;
 	/** Lama tiap ply, sejajar dengan langkah partai; ikut disimpan. */
@@ -111,13 +128,15 @@
 	let thinking = $state(false);
 	let engineError = $state('');
 
-	const gameOver = $derived(isGameOver(status) || flagged !== null);
+	const gameOver = $derived(isGameOver(status) || flagged !== null || ended);
 	const playerTurn = $derived(position.turnColor === settings.playerColor);
 	const inCheck = $derived(status.kind === 'playing' && status.check);
 	/** Warna di sisi atas papan; jam pihak ini ditampilkan di atas. */
 	const topColor = $derived<Color>(orientation === 'white' ? 'black' : 'white');
 
 	const statusLine = $derived.by(() => {
+		// Pemanggil yang menghentikan partai menampilkan hasilnya sendiri.
+		if (ended) return '';
 		if (flagged) {
 			const playerFlagged = flagged === settings.playerColor;
 			const winner = timeoutWinner(chess, flagged);
@@ -163,6 +182,11 @@
 		if (model.state === 'ready') untrack(() => void requestEngineMove());
 	});
 
+	// Partai dihentikan dari luar: bekukan jam dan buang hasil Maia yang mungkin masih dihitung.
+	$effect(() => {
+		if (ended) untrack(halt);
+	});
+
 	// Selama jam berjalan, perbarui tampilan dan periksa waktu habis secara berkala.
 	$effect(() => {
 		if (clock?.running == null) return;
@@ -200,6 +224,19 @@
 		// Partai selesai di papan (skakmat, remis): bekukan jam.
 		if (clock && isGameOver(status)) clock = stopClock(clock, now);
 		onsave(snapshot());
+		if (!reported && !ended && (isGameOver(status) || flagged !== null)) {
+			reported = true;
+			onover?.(snapshot());
+		}
+	}
+
+	function halt() {
+		generation++;
+		thinking = false;
+		engineThink = null;
+		pendingPromotion = null;
+		if (clock) clock = stopClock(clock, Date.now());
+		sync();
 	}
 
 	function delay(ms: number): Promise<void> {
@@ -285,7 +322,7 @@
 
 	async function requestEngineMove() {
 		const client = model.client;
-		if (!client || thinking || flagged) return;
+		if (!client || thinking || flagged || ended) return;
 		if (isGameOver(gameStatus(chess)) || turnColor(chess) === settings.playerColor) return;
 
 		const token = ++generation;

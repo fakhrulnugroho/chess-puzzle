@@ -5,9 +5,10 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { PracticeRun } from '#lib/api/practice.ts';
 import type { RushRun } from '#lib/api/puzzle-rush.ts';
+import type { RankedChallenge } from '#lib/api/ranked.ts';
 
 export const DB_NAME = 'skaq';
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /** Run latihan seperti tersimpan: `PracticeRun` tanpa `summary`, yang dihitung saat dibaca. */
 export type StoredPracticeRun = Omit<PracticeRun, 'summary'>;
@@ -23,6 +24,12 @@ export type StoredRushRun = RushRun;
 
 /** Run Puzzle Rush yang belum punya `id`. */
 export type NewRushRun = Omit<StoredRushRun, 'id'>;
+
+/** Satu tahap Ranked beserta semua game-nya, seperti tersimpan. */
+export type StoredRankedChallenge = RankedChallenge;
+
+/** Tahap Ranked yang belum punya `id`. */
+export type NewRankedChallenge = Omit<StoredRankedChallenge, 'id'>;
 
 export interface PuzzleDb extends DBSchema {
 	/** Run latihan versi 1 sampai 3; tidak dibaca lagi (lihat cabang versi 4 di `upgrade`). */
@@ -50,6 +57,14 @@ export interface PuzzleDb extends DBSchema {
 		indexes: {
 			/** Unik: kunci idempoten run buatan klien. */
 			client_run_id: string;
+		};
+	};
+	ranked_challenges: {
+		key: number;
+		value: StoredRankedChallenge;
+		indexes: {
+			status: string;
+			stage: string;
 		};
 	};
 }
@@ -109,6 +124,15 @@ export function openPuzzleDb(name: string = DB_NAME): Promise<PuzzleDatabase> {
 				runs.createIndex('session', ['collection', 'band', 'session_number']);
 				runs.createIndex('status', 'status');
 				if (oldVersion === 3) db.deleteObjectStore('practice_runs');
+			}
+			if (oldVersion < 5) {
+				// Ranked: satu record per tahap yang dimulai, game-nya disimpan di dalamnya.
+				const challenges = db.createObjectStore('ranked_challenges', {
+					keyPath: 'id',
+					autoIncrement: true
+				});
+				challenges.createIndex('status', 'status');
+				challenges.createIndex('stage', 'stage');
 			}
 		},
 		// Tab lain membuka versi skema yang lebih baru: lepaskan koneksi ini agar upgrade-nya tidak

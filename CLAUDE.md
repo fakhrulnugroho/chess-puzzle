@@ -6,8 +6,8 @@ Skaq+: aplikasi latihan puzzle catur berbentuk PWA mobile-first. SvelteKit 3 (Sv
 Tailwind CSS v4 murni, `adapter-static`, dan `@vite-pwa/sveltekit` v2.
 
 Repo ini fork dari `../frontend/` yang dipangkas jadi khusus puzzle (sesi latihan dan Puzzle
-Rush), untuk dipakai sendiri secara offline, ditambah main satu partai melawan Maia (`/main`).
-Challenge dan halaman `/lab/maia` sudah dibuang. Latihan sesi dan Puzzle Rush sudah berjalan tanpa server: katalog, sesi, isi puzzle, dan pool rush
+Rush), untuk dipakai sendiri secara offline, ditambah main melawan Maia (`/main`), bebas maupun
+Ranked (`/main/ranked`). Challenge dan halaman `/lab/maia` sudah dibuang. Latihan sesi dan Puzzle Rush sudah berjalan tanpa server: katalog, sesi, isi puzzle, dan pool rush
 dibaca dari `static/data/`, dan run keduanya disimpan di IndexedDB. Tanpa login dan tanpa panggilan
 ke server. Aplikasinya untuk semua tingkat: sesi latihan dikelompokkan per band rating selebar 200
 (400–599 sampai 2800–2999), dan pengguna memilih band-nya. Katalog dan Puzzle Rush tersedia offline
@@ -61,8 +61,9 @@ ada `load` yang mengambil data.
   `onMount` (HTML prerender-nya kosong) agar state perangkat terbaca lebih dulu.
 - **Tipe dan helper domain** (`src/lib/api/`): bukan klien HTTP lagi. Isinya tipe payload
   (snake_case, bentuk lama dari api) dan fungsi murni per domain (`puzzle.ts`, `practice.ts`,
-  `puzzle-rush.ts`), `http.ts` (`ApiError` dan `RequestOptions`), dan `client.ts`, tempat instans
-  aplikasi `puzzleApi`, `practiceApi`, dan `puzzleRushApi` dirakit dari implementasi lokal.
+  `puzzle-rush.ts`, `ranked.ts`), `http.ts` (`ApiError` dan `RequestOptions`), dan `client.ts`,
+  tempat instans aplikasi `puzzleApi`, `practiceApi`, `puzzleRushApi`, dan `rankedApi` dirakit dari
+  implementasi lokal.
 - **Data puzzle statis** (`static/data/`, format versi 3): `catalog.json` (sumber, grup, daftar
   band beserta nama berkas, ukuran, dan jumlah puzzle, serta koleksi beserta jumlah sesi per band)
   dan `bands/<band>.<hash8>.json` (semua sesi satu band, per koleksi; nama berkas memuat hash isinya).
@@ -92,7 +93,7 @@ ada `load` yang mengambil data.
   sedangkan data yang sudah ada selalu menulisnya sesudah dorongan dua langkah, dan riwayat
   latihan merujuk puzzle lewat id serta isi sesi, jadi hasil build tidak boleh bergeser tanpa
   sengaja. Mengubah aturan seleksi atau ukuran sesi mengubah isi sesi dan memutus riwayat latihan.
-- **IndexedDB** (`src/lib/storage/db.ts`): database `skaq` versi 4, satu-satunya salinan
+- **IndexedDB** (`src/lib/storage/db.ts`): database `skaq` versi 5, satu-satunya salinan
   data yang dicatat di perangkat. Store `practice_band_runs` (versi 4, autoIncrement `id`, index
   `session` `[collection, band, session_number]` dan `status`) menyimpan run latihan beserta
   puzzle-nya tanpa `summary`; tiap puzzle run membawa salinan isinya (`content`: fen, langkah,
@@ -100,6 +101,8 @@ ada `load` yang mengambil data.
   dibaca lagi: run lama dibuang saat data pindah ke band, dan store itu hanya dihapus pada upgrade
   dari versi 3, karena cabang versi 3 masih menelusurinya secara asinkron. Store `rush_runs`
   (versi 2, autoIncrement `id`, index unik `client_run_id`) menyimpan run Puzzle Rush yang selesai.
+  Store `ranked_challenges` (versi 5, autoIncrement `id`, index `status` dan `stage`) menyimpan
+  tahap Ranked beserta game-nya (`games[]` di dalam record).
   Skema hanya berubah lewat `DB_VERSION` baru dan cabang `oldVersion < N` baru di `upgrade`; cabang
   lama tidak diubah. Koneksi aplikasi lewat `puzzleDb()`, yang juga meminta
   `navigator.storage.persist()`.
@@ -128,13 +131,27 @@ ada `load` yang mengambil data.
   panik) fungsi murni teruji; `debug.ts` mencetak keputusan Maia ke console hanya saat dev.
   Layar bermainnya `MaiaGame.svelte`; partai yang berjalan disimpan di localStorage
   `skaq:maia-game` (`chess/saved-game.ts`, versi 4, dipulihkan dengan memainkan ulang
-  langkahnya). Kode ini salinan dari `../frontend/` tanpa bagian challenge (props `onover`/`ended`
-  di `MaiaGame` dibuang).
+  langkahnya). Kode ini salinan dari `../frontend/` tanpa bagian challenge dan tanpa Maia
+  menyerah (`resign.ts`); props opsional `onover`/`ended` di `MaiaGame` dipakai Ranked.
+- **Ranked** (`/main/ranked`, `src/lib/ranked/`): Maia challenge dari api tanpa analisis engine.
+  Enam tahap Pion sampai Raja (`stages.ts`, nama dari `bandTier`; 600→800, 800→1200, …,
+  2400→2600) terbuka berurutan: tahap berikutnya baru bisa dimulai sesudah tahap sebelumnya lolos
+  (target tercapai), dan tahap yang lolos tidak dimainkan lagi. Rating tetap `fixed-10` (menang
+  +10, kalah −10, remis 0; `rating.ts`), tidak pernah di bawah rating awal tahap; level Maia
+  dibulatkan dari rating (`maiaEloFor`) dan warna dari `pickColor`, keduanya mengikuti api. Jam
+  wajib preset, dipilih saat tahap dimulai. `createLocalRankedApi` (`local.ts`): satu tahap aktif,
+  satu game berjalan, game dicatat `in_progress` sebelum langkah pertama lalu langsung `rated`
+  saat finish (idempoten untuk hasil yang sama, `GameConflictError` untuk hasil lain), tahap yang
+  diakhiri (`abandon`) mencatat game berjalan sebagai kalah dan bisa dimulai lagi dari awal.
+  Galatnya turunan `RankedError` dengan pesan untuk pengguna. Partai yang berjalan disimpan di
+  localStorage `skaq:ranked-game` (`saved.ts`) beserta `pendingFinish`; game berjalan tanpa
+  partai di perangkat harus dicatat kalah (`abandoned`) sebelum game berikutnya (`flow.ts`,
+  `resumeAction`).
 - **Pengambilan data** ada di halaman: `$effect` + `AbortController`, dengan `attempt` counter
   untuk "Coba lagi". Data lokal tidak bisa dibatalkan, jadi `signal.aborted` dipakai untuk
   membuang hasil yang basi.
 - **Aturan alur** dipisah dari komponen sebagai fungsi murni teruji di `src/lib/<domain>/`
-  (`practice/flow.ts`, `rush/rules.ts`). State bersama berupa kelas rune di `*.svelte.ts`
+  (`practice/flow.ts`, `rush/rules.ts`, `ranked/flow.ts`). State bersama berupa kelas rune di `*.svelte.ts`
   (`shell.svelte.ts` via `createContext`, `install.svelte.ts`, `sound.svelte.ts`).
 - **Catur**: `chess.js` untuk aturan, `chessground` untuk papan; `src/lib/chess/rules.ts` adaptor
   di antara keduanya, dan `ChessBoard.svelte` hanya menampilkan posisi lalu memanggil `onmove`.
