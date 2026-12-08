@@ -1,8 +1,6 @@
 // Aturan alur Ranked di klien, tanpa I/O: pengaturan partai dari game yang dimulai, body finish
 // dari partai, apa yang dilakukan terhadap partai yang tersimpan di perangkat, dan label riwayat.
 
-import type { Chess } from 'chess.js';
-import type { Color } from 'chessground/types';
 import { errorMessage } from '#lib/api/puzzle.ts';
 import type {
 	FinishRankedGameRequest,
@@ -11,8 +9,8 @@ import type {
 	RankedGameResult,
 	RankedGameTermination
 } from '#lib/api/ranked.ts';
-import { findTimeControl, timeoutWinner } from '#lib/chess/clock.ts';
-import { gameStatus } from '#lib/chess/rules.ts';
+import { findTimeControl } from '#lib/chess/clock.ts';
+import { gameEnding } from '#lib/chess/ending.ts';
 import type { GameSettings, GameState } from '#lib/chess/saved-game.ts';
 import { RankedError } from './local.ts';
 import type { RankedGameRecord } from './saved.ts';
@@ -31,44 +29,6 @@ export function rankedGameSettings(
 	});
 	if (!timeControl) return null;
 	return { playerColor: game.player_color, elo: game.maia_elo, timeControl };
-}
-
-/**
- * Hasil dan cara berakhir partai yang sudah selesai di papan atau karena waktu, dari sudut pandang
- * pemain; `null` selama partai berjalan. Waktu habis saat lawannya tidak punya bahan untuk
- * skakmat berarti remis `timeout_insufficient`.
- */
-export function gameEnding(
-	chess: Chess,
-	playerColor: Color,
-	flagged: Color | null
-): Pick<FinishRankedGameRequest, 'result' | 'termination'> | null {
-	const outcome = (winner: Color): RankedGameResult => (winner === playerColor ? 'win' : 'loss');
-	if (flagged) {
-		const winner = timeoutWinner(chess, flagged);
-		return winner === null
-			? { result: 'draw', termination: 'timeout_insufficient' }
-			: { result: outcome(winner), termination: 'timeout' };
-	}
-	const status = gameStatus(chess);
-	switch (status.kind) {
-		case 'playing':
-			return null;
-		case 'checkmate':
-			return { result: outcome(status.winner), termination: 'checkmate' };
-		case 'stalemate':
-			return { result: 'draw', termination: 'stalemate' };
-		case 'draw':
-			return {
-				result: 'draw',
-				termination:
-					status.reason === 'insufficient'
-						? 'insufficient_material'
-						: status.reason === 'threefold'
-							? 'threefold'
-							: 'fifty_move'
-			};
-	}
 }
 
 function playedMoves(game: GameState): Pick<FinishRankedGameRequest, 'moves' | 'move_times_ms'> {

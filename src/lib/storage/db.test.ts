@@ -96,6 +96,7 @@ describe('openPuzzleDb', () => {
 
 		const db = await open(name);
 		expect([...db.objectStoreNames]).toEqual([
+			'maia_games',
 			'practice_band_runs',
 			'ranked_challenges',
 			'rush_runs'
@@ -123,7 +124,7 @@ describe('openPuzzleDb', () => {
 		old.close();
 
 		const db = await open(name);
-		expect(db.version).toBe(5);
+		expect(db.version).toBe(DB_VERSION);
 		expect(await db.count('practice_band_runs')).toBe(1);
 		expect(await db.count('rush_runs')).toBe(1);
 		const tx = db.transaction('ranked_challenges');
@@ -131,6 +132,32 @@ describe('openPuzzleDb', () => {
 		expect(tx.store.autoIncrement).toBe(true);
 		expect(tx.store.index('status').keyPath).toBe('status');
 		expect(tx.store.index('stage').keyPath).toBe('stage');
+		await tx.done;
+	});
+
+	it('versi 5 naik ke versi 6: store main bebas ditambahkan, tahap Ranked tetap', async () => {
+		const name = `db-v5-${++counter}`;
+		const old = await openDB(name, 5, {
+			upgrade(db) {
+				const challenges = db.createObjectStore('ranked_challenges', {
+					keyPath: 'id',
+					autoIncrement: true
+				});
+				challenges.createIndex('status', 'status');
+				challenges.createIndex('stage', 'stage');
+			}
+		});
+		await old.add('ranked_challenges', { stage: 'pawn', status: 'active', games: [] });
+		old.close();
+
+		const db = await open(name);
+		expect(db.version).toBe(6);
+		expect(await db.count('ranked_challenges')).toBe(1);
+		const tx = db.transaction('maia_games');
+		expect(tx.store.keyPath).toBe('id');
+		expect(tx.store.autoIncrement).toBe(true);
+		expect(tx.store.index('client_game_id').keyPath).toBe('client_game_id');
+		expect(tx.store.index('client_game_id').unique).toBe(true);
 		await tx.done;
 	});
 });

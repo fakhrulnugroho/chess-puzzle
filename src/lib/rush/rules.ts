@@ -7,6 +7,7 @@ import type {
 	RushMode,
 	RushPuzzle
 } from '#lib/api/puzzle-rush.ts';
+import { randomUuid } from '#lib/uuid.ts';
 
 const MINUTE = 60_000;
 
@@ -199,18 +200,8 @@ export function finalizeRun(
 	return { endedAt, request: buildRecordRequest(run, endedAt) };
 }
 
-/**
- * Kunci idempoten run. `crypto.randomUUID` hanya ada di secure context (HTTPS/localhost), jadi
- * dibuat dari `getRandomValues` bila tidak tersedia.
- */
-export function newClientRunId(source: Pick<Crypto, 'getRandomValues'> & Partial<Crypto>): string {
-	if (typeof source.randomUUID === 'function') return source.randomUUID();
-	const bytes = source.getRandomValues(new Uint8Array(16));
-	bytes[6] = (bytes[6] & 0x0f) | 0x40;
-	bytes[8] = (bytes[8] & 0x3f) | 0x80;
-	const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
+/** Kunci idempoten run: UUID v4 acak (lihat `randomUuid`). */
+export const newClientRunId = randomUuid;
 
 /** Halaman puzzle di Lichess untuk ID `lichess:<id>`; `null` bila ID tidak berformat itu. */
 export function lichessPuzzleUrl(puzzleId: string): string | null {

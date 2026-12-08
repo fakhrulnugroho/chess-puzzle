@@ -16,6 +16,7 @@ import {
 import { findTimeControl } from '#lib/chess/clock.ts';
 import { MODEL_COMMIT } from '#lib/maia/config.ts';
 import type { NewRankedChallenge, PuzzleDatabase, StoredRankedChallenge } from '#lib/storage/db.ts';
+import { rankedGamePgn } from './pgn.ts';
 import {
 	COLOR_HISTORY,
 	currentRating,
@@ -154,6 +155,7 @@ export function createLocalRankedApi(options: LocalRankedApiOptions) {
 			rating_rule: RATING_RULE,
 			ended_at: at
 		};
+		rated.pgn = rankedGamePgn(challenge, rated);
 		const games = challenge.games.map((item) =>
 			item.game_number === game.game_number ? rated : item
 		);

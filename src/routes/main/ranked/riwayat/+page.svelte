@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { ChevronDown, LoaderCircle, RefreshCw } from '@lucide/svelte';
+	import CopyPgnButton from '#lib/components/CopyPgnButton.svelte';
 	import LevelIcon from '#lib/components/LevelIcon.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import { useShellChrome } from '#lib/shell.svelte.ts';
@@ -7,6 +8,7 @@
 	import type { RankedChallenge, RankedChallengeStatus } from '#lib/api/ranked.ts';
 	import { timeControlLabel } from '#lib/chess/clock.ts';
 	import { formatRankedDate, gameResultLabel, rankedErrorMessage } from '#lib/ranked/flow.ts';
+	import { storedRankedPgn } from '#lib/ranked/pgn.ts';
 	import { signedDelta, summarize } from '#lib/ranked/rating.ts';
 	import { stageInfo } from '#lib/ranked/stages.ts';
 
@@ -113,6 +115,7 @@
 				{:else}
 					<ol>
 						{#each [...challenge.games].reverse() as game (game.game_number)}
+							{@const pgn = storedRankedPgn(challenge, game)}
 							<li
 								class="flex min-h-14 items-center gap-3 border-t border-border px-4 py-2.5 first:border-t-0"
 							>
@@ -133,6 +136,13 @@
 											{signedDelta(game.rating_delta)}
 										</span>
 									</span>
+								{/if}
+								{#if pgn}
+									<CopyPgnButton
+										{pgn}
+										compact
+										class="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface hover:text-fg active:opacity-80"
+									/>
 								{/if}
 							</li>
 						{/each}

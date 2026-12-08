@@ -2,6 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import type { Color } from 'chessground/types';
 	import { ArrowUpDown, RotateCcw } from '@lucide/svelte';
+	import CopyPgnButton from '#lib/components/CopyPgnButton.svelte';
 	import MaiaGame from '#lib/components/MaiaGame.svelte';
 	import MaiaModelPanel from '#lib/components/MaiaModelPanel.svelte';
 	import MaiaSetup from '#lib/components/MaiaSetup.svelte';
@@ -15,7 +16,9 @@
 		type GameSettings,
 		type GameState
 	} from '#lib/chess/saved-game.ts';
+	import { maiaGamesApi } from '#lib/api/client.ts';
 	import { timeControlLabel, type TimeControl } from '#lib/chess/clock.ts';
+	import { maiaGamePgn, maiaGameRequest } from '#lib/maia/games.ts';
 	import { MaiaModel } from '#lib/maia/model.svelte.ts';
 	import { DEFAULT_LEVEL, difficultyOf } from '#lib/maia/play.ts';
 
@@ -31,6 +34,10 @@
 	let lastTimeControl = $state.raw<TimeControl | null>(null);
 	let orientation = $state<Color>('white');
 	let newGameDialog = $state<HTMLDialogElement>();
+	/** PGN partai yang sudah selesai, untuk tombol Salin PGN. */
+	let pgn = $state<string | null>(null);
+	/** Partai yang selesai gagal dicatat ke riwayat perangkat. */
+	let recordFailed = $state(false);
 
 	/** Nama Maia: nama kesulitan, atau Elo-nya untuk partai lama dari slider Elo. */
 	const opponentLabel = $derived.by(() => {
@@ -81,10 +88,27 @@
 
 	function show(next: GameState) {
 		game = next;
+		pgn = null;
+		recordFailed = false;
 		gameKey++;
 		lastElo = next.settings.elo;
 		lastTimeControl = next.settings.timeControl;
 		orientation = next.settings.playerColor;
+	}
+
+	/**
+	 * Partai selesai di papan atau karena waktu: catat ke riwayat beserta PGN-nya. Partai yang
+	 * selesai tetap tersimpan di localStorage sampai partai baru dimulai, dan `onover` dipanggil
+	 * lagi saat dipulihkan, jadi pencatatan yang gagal dicoba ulang saat halaman dibuka lagi;
+	 * pencatatan ulang partai yang sama tidak membuat record ganda.
+	 */
+	function over(finished: GameState) {
+		const request = maiaGameRequest(finished, Date.now());
+		if (!request) return;
+		pgn = maiaGamePgn(request);
+		maiaGamesApi.record(request).catch(() => {
+			if (game?.id === request.client_game_id) recordFailed = true;
+		});
 	}
 
 	function startGame(next: GameSettings) {
@@ -105,6 +129,8 @@
 	function resetGame() {
 		// Partai dilepas lebih dulu agar papan kosong tidak ikut tersimpan.
 		game = null;
+		pgn = null;
+		recordFailed = false;
 		writeSaved(null);
 	}
 
@@ -127,14 +153,22 @@
 
 {#if game}
 	{#key gameKey}
-		<MaiaGame {model} {game} {opponentLabel} bind:orientation onsave={saveGame}>
+		<MaiaGame {model} {game} {opponentLabel} bind:orientation onsave={saveGame} onover={over}>
 			{#snippet actions({ gameOver, moveCount })}
+				{#if gameOver && recordFailed}
+					<p class="text-center text-xs text-fg-muted">
+						Partai gagal disimpan ke riwayat; dicoba lagi saat halaman ini dibuka.
+					</p>
+				{/if}
 				<!-- Bar aksi ala Lichess: ikon dengan label kecil. -->
-				<div class="grid grid-cols-2 gap-2">
+				<div class="grid {gameOver && pgn ? 'grid-cols-3' : 'grid-cols-2'} gap-2">
 					<button type="button" onclick={flipBoard} class={barButton}>
 						<ArrowUpDown class="size-5" aria-hidden="true" />
 						<span>Balik papan</span>
 					</button>
+					{#if gameOver && pgn}
+						<CopyPgnButton {pgn} class={barButton} />
+					{/if}
 					<!-- Selama partai berjalan aksi ini merusak, jadi tidak ditonjolkan; sesudah selesai jadi aksi utama. -->
 					<button
 						type="button"

@@ -8,6 +8,8 @@ const BLITZ = TIME_CONTROLS[2];
 
 function untimed(chess: Chess) {
 	return {
+		id: 'partai-1',
+		startedAt: 40_000,
 		settings: SETTINGS,
 		chess,
 		clock: null,
@@ -22,7 +24,9 @@ function untimed(chess: Chess) {
 function saved(overrides: Record<string, unknown>): string {
 	const moves = (overrides.moves as string[] | undefined) ?? [];
 	return JSON.stringify({
-		version: 4,
+		version: 5,
+		id: 'partai-1',
+		startedAt: 40_000,
 		playerColor: 'black',
 		elo: 1500,
 		timeControl: null,
@@ -108,6 +112,31 @@ describe('serializeGame dan restoreGame', () => {
 		expect(restored?.turnStartedAt).toBe(42_000);
 	});
 
+	it('menyimpan id dan awal partai', () => {
+		const chess = new Chess();
+		chess.move('e4');
+		const restored = restoreGame(serializeGame(untimed(chess)));
+		expect(restored?.id).toBe('partai-1');
+		expect(restored?.startedAt).toBe(40_000);
+	});
+
+	it('membaca data versi 4 dengan id baru dan awal partai dari lama tiap ply', () => {
+		const raw = saved({
+			version: 4,
+			id: undefined,
+			startedAt: undefined,
+			moves: ['e2e4', 'e7e5'],
+			moveTimesMs: [2_000, 3_000],
+			turnStartedAt: 50_000
+		});
+
+		const restored = restoreGame(raw, 99_000, () => 'id-baru');
+
+		expect(restored?.id).toBe('id-baru');
+		expect(restored?.startedAt).toBe(45_000);
+		expect(restored?.moveTimesMs).toEqual([2_000, 3_000]);
+	});
+
 	it('membaca data versi 3 dengan lama ply 0 dan giliran mulai saat dipulihkan', () => {
 		const think = { ply: 2, startedAt: 10_000, durationMs: 4_200 };
 		const raw = JSON.stringify({
@@ -172,6 +201,9 @@ describe('restoreGame menolak data tidak valid', () => {
 		['JSON rusak', '{"version":'],
 		['bukan objek', '42'],
 		['versi lain', saved({ version: 99 })],
+		['versi 5 tanpa id', saved({ id: undefined })],
+		['id kosong', saved({ id: '' })],
+		['awal partai bukan angka', saved({ startedAt: 'kemarin' })],
 		['warna tidak dikenal', saved({ playerColor: 'red' })],
 		['level di luar daftar', saved({ elo: 1550 })],
 		['langkah bukan UCI', saved({ moves: ['e4'] })],
@@ -209,11 +241,17 @@ describe('restoreGame menolak data tidak valid', () => {
 
 describe('createGame', () => {
 	it('membuat partai kosong dengan jam penuh dan giliran putih dimulai pada now', () => {
-		const game = createGame({ ...SETTINGS, timeControl: BLITZ }, 7_000);
+		const game = createGame({ ...SETTINGS, timeControl: BLITZ }, 7_000, 'id-x');
+		expect(game.id).toBe('id-x');
+		expect(game.startedAt).toBe(7_000);
 		expect(game.chess.history()).toEqual([]);
 		expect(game.clock).toEqual(createClock(BLITZ));
 		expect(game.moveTimesMs).toEqual([]);
 		expect(game.turnStartedAt).toBe(7_000);
+	});
+
+	it('membuat id acak yang berbeda tiap partai', () => {
+		expect(createGame(SETTINGS).id).not.toBe(createGame(SETTINGS).id);
 	});
 
 	it('tanpa jam untuk partai tanpa batas waktu', () => {

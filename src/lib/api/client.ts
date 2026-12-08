@@ -1,6 +1,7 @@
 import { asset } from '$app/paths';
 import { createBandStore } from '#lib/data/bands.ts';
 import { createDataFiles } from '#lib/data/files.ts';
+import { createLocalMaiaGamesApi } from '#lib/maia/games.ts';
 import { createLocalPracticeApi } from '#lib/practice/local.ts';
 import { createLocalPuzzleApi } from '#lib/puzzle/local.ts';
 import { createLocalRankedApi } from '#lib/ranked/local.ts';
@@ -50,3 +51,6 @@ export const puzzleRushApi = createLocalRushApi({
 
 /** Ranked melawan Maia: tahap dan game-nya di IndexedDB. */
 export const rankedApi = createLocalRankedApi({ db: puzzleDb });
+
+/** Riwayat main bebas melawan Maia: partai yang selesai beserta PGN-nya, di IndexedDB. */
+export const maiaGamesApi = createLocalMaiaGamesApi({ db: puzzleDb });

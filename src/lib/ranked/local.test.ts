@@ -180,6 +180,11 @@ describe('finishGame', () => {
 			move_times_ms: WIN.move_times_ms,
 			ended_at: '2026-12-08T10:00:00.000Z'
 		});
+		expect(win.game.pgn).toContain('[Event "Skaq+ Ranked · Tahap Pion"]');
+		expect(win.game.pgn).toContain('[Round "1"]');
+		expect(win.game.pgn).toContain('[TimeControl "600+5"]');
+		expect(win.game.pgn).toContain('1. e4 {[%clk 0:10:00]} e5 {[%clk 0:10:03]}');
+		expect((await api.get(challenge.id)).games[0].pgn).toBe(win.game.pgn);
 		expect((await play(api, challenge.id, DRAW)).game).toMatchObject({
 			rating_delta: 0,
 			rating_after: 610
@@ -282,6 +287,7 @@ describe('abandon', () => {
 			termination: 'abandoned',
 			rating_after: 610
 		});
+		expect(ended.games[2].pgn).toContain('[Termination "Abandoned"]');
 		expect(await api.getActive()).toBeNull();
 		await expect(api.abandon(challenge.id)).rejects.toBeInstanceOf(ChallengeNotActiveError);
 

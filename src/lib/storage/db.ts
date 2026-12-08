@@ -3,12 +3,13 @@
 // cabang `oldVersion < N` baru, jangan ubah cabang lama, karena perangkat bisa melompati versi.
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { MaiaGameRecord } from '#lib/api/maia-games.ts';
 import type { PracticeRun } from '#lib/api/practice.ts';
 import type { RushRun } from '#lib/api/puzzle-rush.ts';
 import type { RankedChallenge } from '#lib/api/ranked.ts';
 
 export const DB_NAME = 'skaq';
-export const DB_VERSION = 5;
+export const DB_VERSION = 6;
 
 /** Run latihan seperti tersimpan: `PracticeRun` tanpa `summary`, yang dihitung saat dibaca. */
 export type StoredPracticeRun = Omit<PracticeRun, 'summary'>;
@@ -30,6 +31,12 @@ export type StoredRankedChallenge = RankedChallenge;
 
 /** Tahap Ranked yang belum punya `id`. */
 export type NewRankedChallenge = Omit<StoredRankedChallenge, 'id'>;
+
+/** Partai main bebas yang sudah selesai, seperti tersimpan. */
+export type StoredMaiaGame = MaiaGameRecord;
+
+/** Partai main bebas yang belum punya `id`. */
+export type NewMaiaGame = Omit<StoredMaiaGame, 'id'>;
 
 export interface PuzzleDb extends DBSchema {
 	/** Run latihan versi 1 sampai 3; tidak dibaca lagi (lihat cabang versi 4 di `upgrade`). */
@@ -65,6 +72,14 @@ export interface PuzzleDb extends DBSchema {
 		indexes: {
 			status: string;
 			stage: string;
+		};
+	};
+	maia_games: {
+		key: number;
+		value: StoredMaiaGame;
+		indexes: {
+			/** Unik: kunci idempoten partai buatan klien. */
+			client_game_id: string;
 		};
 	};
 }
@@ -133,6 +148,11 @@ export function openPuzzleDb(name: string = DB_NAME): Promise<PuzzleDatabase> {
 				});
 				challenges.createIndex('status', 'status');
 				challenges.createIndex('stage', 'stage');
+			}
+			if (oldVersion < 6) {
+				// Riwayat main bebas: satu record per partai yang selesai, beserta PGN-nya.
+				const games = db.createObjectStore('maia_games', { keyPath: 'id', autoIncrement: true });
+				games.createIndex('client_game_id', 'client_game_id', { unique: true });
 			}
 		},
 		// Tab lain membuka versi skema yang lebih baru: lepaskan koneksi ini agar upgrade-nya tidak

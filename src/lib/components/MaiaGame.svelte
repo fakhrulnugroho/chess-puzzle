@@ -207,6 +207,8 @@
 
 	function snapshot(): GameState {
 		return {
+			id: initial.id,
+			startedAt: initial.startedAt,
 			settings,
 			chess,
 			clock,

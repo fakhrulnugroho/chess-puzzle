@@ -3,6 +3,7 @@
 // rating berubah tetap menurut hasil game.
 
 import type { Color } from 'chessground/types';
+import type { GameResult, GameTermination } from '#lib/chess/ending.ts';
 import type { BandPiece } from '#lib/puzzle/band.ts';
 
 /** Tahap Ranked, dinamai menurut bidak tingkatnya. */
@@ -15,19 +16,9 @@ export type RankedChallengeStatus = 'active' | 'completed' | 'abandoned';
 export type RankedGameStatus = 'in_progress' | 'rated';
 
 /** Dari sudut pandang pemain. */
-export type RankedGameResult = 'win' | 'loss' | 'draw';
+export type RankedGameResult = GameResult;
 
-export type RankedGameTermination =
-	| 'checkmate'
-	| 'resign'
-	| 'timeout'
-	| 'stalemate'
-	| 'threefold'
-	| 'insufficient_material'
-	| 'fifty_move'
-	| 'timeout_insufficient'
-	/** Partainya hilang dari perangkat, atau tahapnya diakhiri saat game berjalan: dihitung kalah. */
-	| 'abandoned';
+export type RankedGameTermination = GameTermination;
 
 export interface RankedGame {
 	game_number: number;
@@ -48,6 +39,11 @@ export interface RankedGame {
 	move_times_ms: number[];
 	started_at: string;
 	ended_at: string | null;
+	/**
+	 * PGN game, dibentuk saat dinilai. `null` bila langkahnya tidak bisa dimainkan ulang; tidak ada
+	 * di game berjalan dan game yang dinilai sebelum PGN disimpan (bentuk lewat `rankedGamePgn`).
+	 */
+	pgn?: string | null;
 }
 
 /** Satu percobaan menempuh satu tahap, beserta semua game-nya. */

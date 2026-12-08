@@ -1,12 +1,15 @@
 import { Chess } from 'chess.js';
 import type { Color } from 'chessground/types';
 import { MAIA_LEVELS } from '#lib/maia/play.ts';
+import { randomUuid } from '#lib/uuid.ts';
 import { createClock, findTimeControl, type ClockState, type TimeControl } from './clock.ts';
 
 /** Kunci localStorage partai melawan Maia yang sedang berjalan. */
 export const SAVED_GAME_KEY = 'skaq:maia-game';
 
-const VERSION = 4;
+const VERSION = 5;
+/** Batas panjang id partai tersimpan. */
+const MAX_ID_LENGTH = 64;
 const UCI_PATTERN = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 
 export type GameSettings = {
@@ -32,6 +35,10 @@ export type EngineThink = {
 
 /** Partai melawan Maia: pengaturan, posisi, jam, dan warna yang kehabisan waktu. */
 export type GameState = {
+	/** Id acak partai; kunci idempoten saat partai yang selesai dicatat ke riwayat. */
+	id: string;
+	/** Awal partai (milidetik `Date.now()`). */
+	startedAt: number;
 	settings: GameSettings;
 	chess: Chess;
 	/** `null` bila partai tanpa batas waktu. */
@@ -48,9 +55,16 @@ export type GameState = {
 	turnStartedAt: number;
 };
 
+/** Id partai baru. */
+export function newGameId(): string {
+	return randomUuid(crypto);
+}
+
 /** Partai baru dari posisi awal dengan jam penuh; giliran putih dimulai pada `now`. */
-export function createGame(settings: GameSettings, now = Date.now()): GameState {
+export function createGame(settings: GameSettings, now = Date.now(), id = newGameId()): GameState {
 	return {
+		id,
+		startedAt: now,
 		settings,
 		chess: new Chess(),
 		clock: settings.timeControl ? createClock(settings.timeControl) : null,
@@ -63,6 +77,8 @@ export function createGame(settings: GameSettings, now = Date.now()): GameState 
 
 type SavedGame = {
 	version: number;
+	id: string;
+	startedAt: number;
 	playerColor: Color;
 	elo: number;
 	timeControl: TimeControl | null;
@@ -79,6 +95,8 @@ export function serializeGame(game: GameState): string {
 	const { settings } = game;
 	const saved: SavedGame = {
 		version: VERSION,
+		id: game.id,
+		startedAt: game.startedAt,
 		playerColor: settings.playerColor,
 		elo: settings.elo,
 		timeControl: settings.timeControl,
@@ -94,12 +112,17 @@ export function serializeGame(game: GameState): string {
 
 /**
  * Pulihkan partai tersimpan dengan memainkan ulang semua langkahnya. Data versi 1 dibaca sebagai
- * partai tanpa batas waktu, data versi 1-2 tanpa lama berpikir Maia, dan data versi 1-3 tanpa
- * lama tiap ply (diisi 0, dengan giliran berjalan dimulai pada `now`). Data rusak, versi lain,
- * atau langkah ilegal menghasilkan `null`, sehingga halaman cukup memulai partai baru. Lama
+ * partai tanpa batas waktu, data versi 1-2 tanpa lama berpikir Maia, data versi 1-3 tanpa
+ * lama tiap ply (diisi 0, dengan giliran berjalan dimulai pada `now`), dan data versi 1-4 tanpa
+ * id (dibuat dari `newId`) dan awal partai (diperkirakan dari lama tiap ply). Data rusak, versi
+ * lain, atau langkah ilegal menghasilkan `null`, sehingga halaman cukup memulai partai baru. Lama
  * berpikir Maia yang tidak cocok dengan posisi hanya dibuang, partainya tetap dipulihkan.
  */
-export function restoreGame(raw: string | null, now = Date.now()): GameState | null {
+export function restoreGame(
+	raw: string | null,
+	now = Date.now(),
+	newId: () => string = newGameId
+): GameState | null {
 	if (!raw) return null;
 	let data: unknown;
 	try {
@@ -107,7 +130,7 @@ export function restoreGame(raw: string | null, now = Date.now()): GameState | n
 	} catch {
 		return null;
 	}
-	const saved = parseSaved(data, now);
+	const saved = parseSaved(data, now, newId);
 	if (!saved) return null;
 
 	const chess = new Chess();
@@ -131,6 +154,8 @@ export function restoreGame(raw: string | null, now = Date.now()): GameState | n
 		!chess.isGameOver();
 
 	return {
+		id: saved.id,
+		startedAt: saved.startedAt,
 		settings: {
 			playerColor: saved.playerColor,
 			elo: saved.elo,
@@ -176,7 +201,7 @@ function parseEngineThink(value: unknown): EngineThink | null {
 	};
 }
 
-/** Lama tiap ply versi 4: harus sejajar dengan langkah dan tidak negatif. */
+/** Lama tiap ply versi 4 ke atas: harus sejajar dengan langkah dan tidak negatif. */
 function parseMoveTimes(
 	value: Record<string, unknown>,
 	moveCount: number
@@ -191,8 +216,19 @@ function parseMoveTimes(
 	return { moveTimesMs: times as number[], turnStartedAt: value.turnStartedAt as number };
 }
 
+/** Id dan awal partai versi 5, atau `null` bila tidak sah. */
+function parseIdentity(value: Record<string, unknown>): { id: string; startedAt: number } | null {
+	const valid =
+		typeof value.id === 'string' &&
+		value.id.length > 0 &&
+		value.id.length <= MAX_ID_LENGTH &&
+		Number.isFinite(value.startedAt);
+	if (!valid) return null;
+	return { id: value.id as string, startedAt: value.startedAt as number };
+}
+
 /** Validasi data mentah dan ubah ke bentuk versi terbaru, atau `null` bila tidak valid. */
-function parseSaved(data: unknown, now: number): SavedGame | null {
+function parseSaved(data: unknown, now: number, newId: () => string): SavedGame | null {
 	if (typeof data !== 'object' || data === null) return null;
 	const value = data as Record<string, unknown>;
 	const valid =
@@ -208,13 +244,23 @@ function parseSaved(data: unknown, now: number): SavedGame | null {
 		moveTimesMs: moves.map(() => 0),
 		turnStartedAt: now
 	};
-	if (value.version === VERSION) {
+	if (value.version === 4 || value.version === VERSION) {
 		const parsed = parseMoveTimes(value, moves.length);
 		if (!parsed) return null;
 		moveTimes = parsed;
 	}
+	// Versi 1-4 belum punya id dan awal partai: awalnya diperkirakan dari lama tiap ply.
+	let identity: { id: string; startedAt: number } | null = null;
+	if (value.version === VERSION) {
+		identity = parseIdentity(value);
+		if (!identity) return null;
+	}
 	const base = {
 		version: VERSION,
+		...(identity ?? {
+			id: newId(),
+			startedAt: moveTimes.turnStartedAt - moveTimes.moveTimesMs.reduce((sum, ms) => sum + ms, 0)
+		}),
 		playerColor: value.playerColor as Color,
 		elo: value.elo as number,
 		moves,
@@ -226,7 +272,7 @@ function parseSaved(data: unknown, now: number): SavedGame | null {
 		return { ...base, timeControl: null, clock: null, flagged: null, engineThink: null };
 	}
 	// Versi 2 belum menyimpan lama berpikir Maia.
-	if (value.version !== 2 && value.version !== 3 && value.version !== VERSION) return null;
+	if (![2, 3, 4, VERSION].includes(value.version as number)) return null;
 	const engineThink = value.version === 2 ? null : parseEngineThink(value.engineThink);
 
 	if (value.timeControl === null) {

@@ -13,6 +13,7 @@
 		RefreshCw,
 		Trophy
 	} from '@lucide/svelte';
+	import CopyPgnButton from '#lib/components/CopyPgnButton.svelte';
 	import MaiaGame from '#lib/components/MaiaGame.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import { useShellChrome } from '#lib/shell.svelte.ts';
@@ -29,6 +30,7 @@
 		resignRequest
 	} from '#lib/ranked/flow.ts';
 	import { RankedError } from '#lib/ranked/local.ts';
+	import { storedRankedPgn } from '#lib/ranked/pgn.ts';
 	import { signedDelta } from '#lib/ranked/rating.ts';
 	import { loadRankedGame, storeRankedGame, type RankedGameRecord } from '#lib/ranked/saved.ts';
 	import { RANKED_STAGES, stageInfo } from '#lib/ranked/stages.ts';
@@ -204,6 +206,9 @@
 		'flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-lg text-xs font-medium text-fg-muted transition-colors hover:bg-surface-raised hover:text-fg active:opacity-80';
 	const primary =
 		'flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent text-sm font-semibold text-accent-fg transition-opacity active:opacity-80 disabled:opacity-60';
+	/** Tombol ikon Salin PGN. */
+	const copyIcon =
+		'-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-fg-muted transition-colors hover:bg-surface hover:text-fg active:opacity-80';
 	const secondary =
 		'flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-surface-raised text-sm font-medium transition-opacity active:opacity-80';
 </script>
@@ -241,9 +246,15 @@
 		</p>
 	{:else if finish.kind === 'done'}
 		{@const { game, challenge } = finish.response}
+		{@const pgn = storedRankedPgn(challenge, game)}
 		<div class="flex flex-col gap-2 rounded-xl border border-border bg-surface-raised p-4">
-			{#if game.result}
-				<p class="text-sm text-fg-muted">{RESULT_LABELS[game.result]}</p>
+			{#if game.result || pgn}
+				<div class="-my-2 flex min-h-11 items-center justify-between gap-2">
+					<p class="text-sm text-fg-muted">{game.result ? RESULT_LABELS[game.result] : ''}</p>
+					{#if pgn}
+						<CopyPgnButton {pgn} compact class={copyIcon} />
+					{/if}
+				</div>
 			{/if}
 			<p class="flex items-center gap-2 text-xl font-semibold tabular-nums">
 				<span>{game.rating_before}</span>
