@@ -2,10 +2,12 @@
 	import { page } from '$app/state';
 	import { LoaderCircle, RefreshCw } from '@lucide/svelte';
 	import GameReplay from '#lib/components/GameReplay.svelte';
+	import ReviewPanel from '#lib/components/ReviewPanel.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import { useShellChrome } from '#lib/shell.svelte.ts';
 	import { rankedApi } from '#lib/api/client.ts';
-	import type { RankedChallenge, RankedGame } from '#lib/api/ranked.ts';
+	import type { GameAnalysis, RankedChallenge, RankedGame } from '#lib/api/ranked.ts';
+	import { gameMetrics } from '#lib/analysis/metrics.ts';
 	import { parseReplay, type Replay } from '#lib/chess/replay.ts';
 	import { RankedNotFoundError } from '#lib/ranked/local.ts';
 	import { gameResultLabel, parseRankedGameRef, rankedErrorMessage } from '#lib/ranked/flow.ts';
@@ -23,6 +25,17 @@
 	let view = $state.raw<View>({ kind: 'loading' });
 	/** Naik saat user menekan "Coba lagi"; memicu $effect pemuat. */
 	let attempt = $state(0);
+	/** Analisis yang baru selesai di layar ini; menggantikan yang dibawa `view.game`. */
+	let analyzed = $state.raw<GameAnalysis | null>(null);
+
+	/** Analisis game yang dilihat: yang baru selesai, atau yang sudah tersimpan. */
+	const analysis = $derived(view.kind === 'ready' ? (analyzed ?? view.game.analysis) : undefined);
+	/** Penilaian langkah pemain untuk strip langkah dan papan; kosong bila belum dianalisis. */
+	const marks = $derived(
+		view.kind === 'ready' && analysis
+			? gameMetrics(analysis.evals, view.game.player_color).judgments
+			: undefined
+	);
 
 	const title = $derived(view.kind === 'ready' ? `Game #${view.game.game_number}` : 'Putar ulang');
 	const eyebrow = $derived.by(() => {
@@ -58,6 +71,7 @@
 		}
 		const controller = new AbortController();
 		view = { kind: 'loading' };
+		analyzed = null;
 		rankedApi
 			.get(ref.challengeId)
 			.then((challenge) => {
@@ -85,10 +99,25 @@
 {/snippet}
 
 {#if view.kind === 'ready'}
+	{@const ready = view}
+	{#snippet review()}
+		<ReviewPanel
+			challengeId={ready.challenge.id}
+			gameNumber={ready.game.game_number}
+			moves={ready.game.moves}
+			playerColor={ready.game.player_color}
+			analysis={ready.game.analysis}
+			compact
+			onanalyzed={(done: GameAnalysis) => (analyzed = done)}
+		/>
+	{/snippet}
 	<GameReplay
-		replay={view.replay}
-		playerColor={view.game.player_color}
-		opponentLabel="Maia {view.game.maia_elo}"
+		replay={ready.replay}
+		playerColor={ready.game.player_color}
+		opponentLabel="Maia {ready.game.maia_elo}"
+		review={ready.game.moves.length > 0 ? review : undefined}
+		{marks}
+		best={analysis?.best}
 	/>
 {:else if view.kind === 'loading'}
 	<p class="flex items-center gap-2 text-sm text-fg-muted" role="status">

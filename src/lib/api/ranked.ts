@@ -1,6 +1,6 @@
 // Tipe Ranked: tangga rating melawan Maia per tahap bidak (Pion sampai Raja), seluruhnya di
-// perangkat. Bentuknya mengikuti Maia challenge di api (snake_case), tanpa analisis engine:
-// rating berubah tetap menurut hasil game.
+// perangkat. Bentuknya mengikuti Maia challenge di api (snake_case). Rating berubah tetap menurut
+// hasil game; analisis Stockfish sesudah game hanya untuk review dan tidak memengaruhi rating.
 
 import type { Color } from 'chessground/types';
 import type { GameResult, GameTermination } from '#lib/chess/ending.ts';
@@ -19,6 +19,28 @@ export type RankedGameStatus = 'in_progress' | 'rated';
 export type RankedGameResult = GameResult;
 
 export type RankedGameTermination = GameTermination;
+
+/** Evaluasi engine dari sudut putih: centipawn, atau mat dalam n langkah (0: pihak giliran sudah mat). */
+export interface EngineEval {
+	cp?: number;
+	mate?: number;
+}
+
+/**
+ * Hasil analisis Stockfish atas satu game, dari posisi awal sampai posisi akhir. Metrik (akurasi,
+ * jumlah blunder) dihitung dari `evals` saat dibaca, bukan disimpan.
+ */
+export interface GameAnalysis {
+	/** Versi aturan analisis (engine, jumlah node, rumus metrik); lihat `ANALYSIS_VERSION`. */
+	version: string;
+	engine: string;
+	nodes: number;
+	/** Satu per posisi: `evals[0]` posisi awal, `evals[n]` sesudah langkah ke-n. */
+	evals: EngineEval[];
+	/** Langkah terbaik engine (UCI) di tiap posisi, sejajar dengan `evals`; `''` bila tidak ada. */
+	best: string[];
+	analyzed_at: string;
+}
 
 export interface RankedGame {
 	game_number: number;
@@ -44,6 +66,8 @@ export interface RankedGame {
 	 * di game berjalan dan game yang dinilai sebelum PGN disimpan (bentuk lewat `rankedGamePgn`).
 	 */
 	pgn?: string | null;
+	/** Analisis Stockfish sesudah game; tidak ada sebelum selesai dianalisis. */
+	analysis?: GameAnalysis;
 }
 
 /** Satu percobaan menempuh satu tahap, beserta semua game-nya. */

@@ -15,6 +15,7 @@
 	} from '@lucide/svelte';
 	import CopyPgnButton from '#lib/components/CopyPgnButton.svelte';
 	import MaiaGame from '#lib/components/MaiaGame.svelte';
+	import ReviewPanel from '#lib/components/ReviewPanel.svelte';
 	import TopBar from '#lib/components/TopBar.svelte';
 	import { useShellChrome } from '#lib/shell.svelte.ts';
 	import { rankedApi } from '#lib/api/client.ts';
@@ -275,6 +276,16 @@
 				<p class="text-sm text-fg-muted tabular-nums">Target {challenge.target_rating}</p>
 			{/if}
 		</div>
+		<!-- Review Stockfish berjalan otomatis; rating sudah final dan tidak menunggunya. Panel ikut
+		     dihentikan saat game berikutnya dimulai atau layar ditutup. -->
+		<ReviewPanel
+			challengeId={challenge.id}
+			gameNumber={game.game_number}
+			moves={game.moves}
+			playerColor={game.player_color}
+			analysis={game.analysis}
+			autoStart
+		/>
 		{#if challenge.status === 'active'}
 			<div class="grid grid-cols-2 gap-2">
 				{@render backLink(false)}

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { FinishRankedGameRequest, RankedStage } from '#lib/api/ranked.ts';
+import type { FinishRankedGameRequest, GameAnalysis, RankedStage } from '#lib/api/ranked.ts';
 import { openPuzzleDb, type PuzzleDatabase } from '#lib/storage/db.ts';
 import {
 	ChallengeActiveError,
@@ -308,5 +308,71 @@ describe('list', () => {
 		await api.abandon(first.id);
 		const second = await api.create({ stage: 'pawn', ...CLOCK });
 		expect((await api.list()).map((challenge) => challenge.id)).toEqual([second.id, first.id]);
+	});
+});
+
+describe('saveAnalysis', () => {
+	const analysis = (positions: number): GameAnalysis => ({
+		version: 'sf19-lite-n200000-lichess-v2',
+		engine: 'Stockfish 19 lite',
+		nodes: 200_000,
+		evals: Array.from({ length: positions }, () => ({ cp: 0 })),
+		best: Array.from({ length: positions }, () => 'e2e4'),
+		analyzed_at: '2026-12-08T10:05:00.000Z'
+	});
+
+	it('menyimpan analisis di game tanpa mengubah rating dan hasil', async () => {
+		const api = setup();
+		const challenge = await api.create({ stage: 'pawn', ...CLOCK });
+		const { game } = await play(api, challenge.id, WIN);
+
+		const saved = await api.saveAnalysis(challenge.id, game.game_number, analysis(3));
+		expect(saved.game.analysis).toEqual(analysis(3));
+		expect(saved.game).toMatchObject({ rating_after: 610, rating_rule: 'fixed-10', result: 'win' });
+
+		const stored = (await api.get(challenge.id)).games[0];
+		expect(stored.analysis).toEqual(analysis(3));
+		expect(stored.pgn).toBe(game.pgn);
+	});
+
+	it('tidak menimpa analisis yang sudah ada', async () => {
+		const api = setup();
+		const challenge = await api.create({ stage: 'pawn', ...CLOCK });
+		const { game } = await play(api, challenge.id, WIN);
+		await api.saveAnalysis(challenge.id, game.game_number, analysis(3));
+
+		const other = { ...analysis(3), nodes: 1_000 };
+		const again = await api.saveAnalysis(challenge.id, game.game_number, other);
+		expect(again.game.analysis?.nodes).toBe(200_000);
+	});
+
+	it('boleh untuk tahap yang sudah berakhir', async () => {
+		const api = setup();
+		const challenge = await api.create({ stage: 'pawn', ...CLOCK });
+		const { game } = await play(api, challenge.id, LOSS);
+		await api.abandon(challenge.id);
+
+		const saved = await api.saveAnalysis(challenge.id, game.game_number, analysis(3));
+		expect(saved.challenge.status).toBe('abandoned');
+		expect(saved.game.analysis).toBeDefined();
+	});
+
+	it('menolak game yang belum selesai, jumlah posisi yang salah, dan yang tidak ada', async () => {
+		const api = setup();
+		const challenge = await api.create({ stage: 'pawn', ...CLOCK });
+		const running = await api.startGame(challenge.id);
+		await expect(
+			api.saveAnalysis(challenge.id, running.game.game_number, analysis(1))
+		).rejects.toBeInstanceOf(InvalidRankedRequestError);
+
+		await api.finishGame(challenge.id, running.game.game_number, WIN);
+		await expect(
+			api.saveAnalysis(challenge.id, running.game.game_number, analysis(2))
+		).rejects.toBeInstanceOf(InvalidRankedRequestError);
+		await expect(api.saveAnalysis(challenge.id, 9, analysis(3))).rejects.toBeInstanceOf(
+			RankedNotFoundError
+		);
+		await expect(api.saveAnalysis(99, 1, analysis(3))).rejects.toBeInstanceOf(RankedNotFoundError);
+		expect((await api.get(challenge.id)).games[0].analysis).toBeUndefined();
 	});
 });

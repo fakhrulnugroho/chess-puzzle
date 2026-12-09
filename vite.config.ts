@@ -46,9 +46,18 @@ export default defineConfig({
 					ignoreURLParametersMatching: [/.*/],
 					// Runtime onnxruntime (±15 MB) melewati batas precache, jadi disimpan saat pertama
 					// diunduh. Namanya ber-hash, sehingga versi lama cukup digeser oleh maxEntries.
+					// Stockfish (±1,8 MB, src/lib/engine/worker.ts) punya cache sendiri dan harus didaftarkan
+					// lebih dulu: aturan onnxruntime mencocokkan semua .wasm lain dan bisa menggusurnya.
 					runtimeCaching: [
 						{
-							urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
+							urlPattern: ({ url }) =>
+								url.pathname.endsWith('.wasm') && url.pathname.includes('stockfish'),
+							handler: 'CacheFirst',
+							options: { cacheName: 'stockfish-wasm', expiration: { maxEntries: 1 } }
+						},
+						{
+							urlPattern: ({ url }) =>
+								url.pathname.endsWith('.wasm') && !url.pathname.includes('stockfish'),
 							handler: 'CacheFirst',
 							options: { cacheName: 'ort-wasm', expiration: { maxEntries: 2 } }
 						}

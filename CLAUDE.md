@@ -156,7 +156,8 @@ ada `load` yang mengambil data.
   (id tahap dan nomor game), dibuka dari tombol putar ulang di halaman riwayat masing-masing;
   layar ini memakai mode fokus (bottom nav disembunyikan). `MoveStrip` menerima
   `current`/`onselect` untuk replay.
-- **Ranked** (`/main/ranked`, `src/lib/ranked/`): Maia challenge dari api tanpa analisis engine.
+- **Ranked** (`/main/ranked`, `src/lib/ranked/`): Maia challenge dari api; rating tanpa analisis
+  engine (analisis hanya untuk review, lihat **Review Stockfish**).
   Enam tahap Pion sampai Raja (`stages.ts`, nama dari `bandTier`; 600→800, 800→1200, …,
   2400→2600) terbuka berurutan: tahap berikutnya baru bisa dimulai sesudah tahap sebelumnya lolos
   (target tercapai), dan tahap yang lolos tidak dimainkan lagi. Rating tetap `fixed-10` (menang
@@ -170,6 +171,22 @@ ada `load` yang mengambil data.
   localStorage `skaq:ranked-game` (`saved.ts`) beserta `pendingFinish`; game berjalan tanpa
   partai di perangkat harus dicatat kalah (`abandoned`) sebelum game berikutnya (`flow.ts`,
   `resumeAction`).
+- **Review Stockfish** (khusus Ranked; `src/lib/engine/`, `src/lib/analysis/`): sesudah game
+  `rated`, `ReviewPanel.svelte` menganalisis partai dengan Stockfish 19 lite single di worker
+  (`engine/worker.ts`, blob bootstrap seperti di `../frontend/`). `engine/analyzer.ts` mencari tiap
+  posisi berurutan dengan `go nodes ANALYSIS_NODES` (200k), satu thread, `ucinewgame` dan hash
+  dibersihkan tiap posisi, `position startpos moves …` agar repetisi terbaca; skor yang dipakai
+  skor terakhir sebelum `bestmove`, termasuk skor batas (`uci.ts`), dan posisi akhir mat atau
+  remis mati tidak dicari engine. Hasilnya `GameAnalysis` (`evals` sudut putih dan `best` per
+  posisi) disimpan lewat `rankedApi.saveAnalysis` di `RankedGame.analysis` (field opsional, tanpa
+  `DB_VERSION` baru; tidak menimpa yang sudah ada, boleh untuk tahap yang sudah berakhir). Metrik
+  (akurasi, blunder/mistake/inaccuracy) dihitung dari `evals` saat dibaca oleh
+  `analysis/metrics.ts`, port `api/internal/analysis/metrics.go` (`lichess-v2`; test memakai vektor
+  yang sama). Analisis berjalan otomatis di layar hasil game dan tidak memblokir rating atau
+  "Game berikutnya"; panel menghentikan worker saat game berikutnya dimulai atau layar ditutup.
+  Game lama atau yang analisisnya terputus dianalisis dari tombol di halaman putar ulang, yang
+  juga memberi penanda langkah di `MoveStrip` dan panah langkah terbaik di papan. Mengubah
+  `ANALYSIS_NODES`, engine, atau rumus metrik berarti mengubah `ANALYSIS_VERSION`.
 - **Pengambilan data** ada di halaman: `$effect` + `AbortController`, dengan `attempt` counter
   untuk "Coba lagi". Data lokal tidak bisa dibatalkan, jadi `signal.aborted` dipakai untuk
   membuang hasil yang basi.
@@ -210,6 +227,9 @@ warisan `../frontend/` dan menyebut fitur yang sudah dibuang; buat ulang lewat `
   `kit.adapterFallback` dan `kit.spa` di `withPwa`.
 - Runtime onnxruntime (`.wasm`, ±15 MB) tidak di-precache: `runtimeCaching` menyimpannya ke cache
   `ort-wasm` saat pertama diunduh. Worker dibundel sebagai ES module (`worker: { format: 'es' }`).
+- Wasm Stockfish (±1,8 MB) juga runtime cache, ke `stockfish-wasm`; aturannya wajib didaftarkan
+  sebelum aturan `ort-wasm`, yang mencocokkan semua `.wasm` lain dan bisa menggusurnya. Skrip
+  engine-nya (`.js`) ikut precache. Review baru jalan offline sesudah wasm dimuat sekali.
 - `magicast` wajib terpasang walau ditandai peer opsional; tanpa itu build `generateSW` gagal.
 
 ## Desain mobile-first

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { JUDGMENT_COLOR_VAR, JUDGMENT_GLYPH, type Judgment } from '#lib/analysis/metrics.ts';
+
 	type Props = {
 		/** Langkah partai dalam notasi SAN, urut dari langkah pertama putih. */
 		moves: string[];
@@ -9,9 +11,11 @@
 		current?: number;
 		/** Bila diisi, langkah bisa diketuk untuk melompat ke posisi sesudahnya (indeks langkah). */
 		onselect?: (index: number) => void;
+		/** Penilaian langkah (indeks langkah), mis. dari analisis; `''` atau kosong untuk langkah biasa. */
+		marks?: readonly (Judgment | '')[];
 	};
 
-	let { moves, current, onselect }: Props = $props();
+	let { moves, current, onselect, marks }: Props = $props();
 
 	let scroller = $state<HTMLOListElement>();
 
@@ -41,6 +45,19 @@
 	});
 </script>
 
+{#snippet mark(index: number)}
+	{@const judgment = marks?.[index]}
+	{#if judgment}
+		<span
+			style:color="var({JUDGMENT_COLOR_VAR[judgment]})"
+			class="ps-px font-bold"
+			aria-label={judgment}
+		>
+			{JUDGMENT_GLYPH[judgment]}
+		</span>
+	{/if}
+{/snippet}
+
 {#snippet ply(san: string, index: number)}
 	{@const highlighted = index === active}
 	{@const classes = `rounded px-1 ${highlighted ? 'bg-accent-soft font-semibold text-fg' : ''}`}
@@ -51,11 +68,11 @@
 			class="{classes} {highlighted ? '' : 'hover:bg-surface-raised'}"
 			aria-current={highlighted ? 'step' : undefined}
 		>
-			{san}
+			{san}{@render mark(index)}
 		</button>
 	{:else}
 		<span class={classes} aria-current={highlighted ? 'step' : undefined}>
-			{san}
+			{san}{@render mark(index)}
 		</span>
 	{/if}
 {/snippet}

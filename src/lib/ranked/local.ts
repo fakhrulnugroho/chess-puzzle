@@ -1,7 +1,8 @@
 // Ranked di perangkat: tahap dan game-nya di IndexedDB (`ranked_challenges`). Aturannya mengikuti
 // Maia challenge di api (satu tahap aktif, satu game berjalan, game dicatat sebelum langkah
 // pertama, finish idempoten, tahap lolos saat target tercapai), tetapi game langsung dinilai saat
-// selesai dengan aturan tetap, tanpa menunggu analisis. Setiap perubahan satu transaksi readwrite,
+// selesai dengan aturan tetap, tanpa menunggu analisis (analisis Stockfish datang belakangan dan
+// hanya untuk review). Setiap perubahan satu transaksi readwrite,
 // jadi aman walau aplikasi terbuka di dua tab.
 
 import type { Color } from 'chessground/types';
@@ -9,6 +10,7 @@ import {
 	finishProblem,
 	type CreateRankedChallengeRequest,
 	type FinishRankedGameRequest,
+	type GameAnalysis,
 	type RankedChallenge,
 	type RankedGame,
 	type RankedGameResponse
@@ -301,6 +303,43 @@ export function createLocalRankedApi(options: LocalRankedApiOptions) {
 			await tx.store.put(rated.challenge);
 			await tx.done;
 			return rated;
+		},
+
+		/**
+		 * Simpan analisis Stockfish sebuah game yang sudah dinilai. Tidak memengaruhi rating, dan
+		 * boleh untuk tahap yang sudah berakhir. Analisis yang sudah ada tidak ditimpa: game
+		 * dikembalikan apa adanya, jadi aman diulang.
+		 */
+		saveAnalysis: async (
+			challengeId: number,
+			gameNumber: number,
+			analysis: GameAnalysis
+		): Promise<RankedGameResponse> => {
+			const db = await options.db();
+			const tx = db.transaction('ranked_challenges', 'readwrite');
+			const challenge = await tx.store.get(challengeId);
+			if (!challenge) return fail(tx, new RankedNotFoundError('Tahap Ranked ini tidak ada.'));
+			const game = challenge.games.find((item) => item.game_number === gameNumber);
+			if (!game) return fail(tx, new RankedNotFoundError(`Game #${gameNumber} tidak ada.`));
+			if (game.status !== 'rated') {
+				return fail(tx, new InvalidRankedRequestError('Game ini belum selesai.'));
+			}
+			if (game.analysis) {
+				await tx.done;
+				return { game, challenge };
+			}
+			const positions = game.moves.length + 1;
+			if (analysis.evals.length !== positions || analysis.best.length !== positions) {
+				return fail(tx, new InvalidRankedRequestError('Analisis tidak cocok dengan langkah game.'));
+			}
+			const analyzed: RankedGame = { ...game, analysis };
+			const next: StoredRankedChallenge = {
+				...challenge,
+				games: challenge.games.map((item) => (item.game_number === gameNumber ? analyzed : item))
+			};
+			await tx.store.put(next);
+			await tx.done;
+			return { game: analyzed, challenge: next };
 		},
 
 		/**

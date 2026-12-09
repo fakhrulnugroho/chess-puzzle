@@ -12,7 +12,10 @@
 	import ChessBoard from '#lib/components/ChessBoard.svelte';
 	import GameClock from '#lib/components/GameClock.svelte';
 	import MoveStrip from '#lib/components/MoveStrip.svelte';
+	import type { Snippet } from 'svelte';
+	import type { Judgment } from '#lib/analysis/metrics.ts';
 	import { clampPly, plyLabel, type Replay } from '#lib/chess/replay.ts';
+	import { bestMoveShapes, judgmentShapes } from '#lib/chess/shapes.ts';
 
 	type Props = {
 		replay: Replay;
@@ -20,9 +23,15 @@
 		playerColor: Color;
 		/** Nama lawan, mis. "Maia Sedang" atau "Maia 1400". */
 		opponentLabel: string;
+		/** Baris di atas strip langkah, mis. ringkasan review. */
+		review?: Snippet;
+		/** Penilaian tiap langkah pemain (indeks langkah) dari analisis engine. */
+		marks?: readonly (Judgment | '')[];
+		/** Langkah terbaik engine (UCI) tiap posisi, sejajar dengan `replay.plies`. */
+		best?: readonly string[];
 	};
 
-	let { replay, playerColor, opponentLabel }: Props = $props();
+	let { replay, playerColor, opponentLabel, review, marks, best }: Props = $props();
 
 	/** Posisi yang dilihat: 0 posisi awal, `last` posisi akhir. Replay dibuka dari awal. */
 	let ply = $state(0);
@@ -34,6 +43,15 @@
 	const shown = $derived(replay.plies[clampPly(ply, last)]);
 	const label = $derived(plyLabel(ply, replay.sans[ply - 1]) ?? 'Posisi awal');
 	const topColor = $derived<Color>(orientation === 'white' ? 'black' : 'white');
+	/** Penilaian langkah yang baru dimainkan di posisi ini, dan langkah berikutnya bila buruk. */
+	const justPlayed = $derived(ply > 0 ? marks?.[ply - 1] : undefined);
+	const comingUp = $derived(ply < last ? marks?.[ply] : undefined);
+	// Simbol di petak tujuan langkah yang dinilai; panah hijau menunjukkan apa yang lebih baik
+	// dimainkan di posisi sebelum langkah yang dinilai buruk.
+	const shapes = $derived([
+		...(justPlayed ? judgmentShapes(justPlayed, shown.position.lastMove) : []),
+		...(comingUp ? bestMoveShapes(best?.[ply]) : [])
+	]);
 
 	function jump(next: number) {
 		ply = clampPly(next, last);
@@ -74,10 +92,17 @@
 
 <!--
 	Layar putar ulang: strip langkah, baris lawan, papan yang hanya dilihat, baris pemain, lalu
-	kontrol langkah di dasar layar. Tanpa engine maupun analisis.
+	kontrol langkah di dasar layar. Tanpa engine: penanda dan panah hanya muncul bila pemanggil
+	membawa hasil analisis.
 -->
 <section class="-mt-2 flex flex-1 flex-col gap-2">
-	<MoveStrip moves={replay.sans} current={ply - 1} onselect={(index: number) => jump(index + 1)} />
+	{#if review}{@render review()}{/if}
+	<MoveStrip
+		moves={replay.sans}
+		current={ply - 1}
+		onselect={(index: number) => jump(index + 1)}
+		{marks}
+	/>
 
 	<!--
 		reserve = dua baris pemain ringkas (nama 1.25rem + bidak dimakan 1.125rem) beserta jaraknya
@@ -90,7 +115,7 @@
 		{#snippet below()}
 			{@render playerBar(orientation)}
 		{/snippet}
-		<ChessBoard position={shown.position} {orientation} interactive={false} />
+		<ChessBoard position={shown.position} {orientation} interactive={false} {shapes} />
 	</BoardArea>
 
 	<div class="flex items-center gap-1.5">
